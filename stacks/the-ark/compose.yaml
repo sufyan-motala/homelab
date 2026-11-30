@@ -222,6 +222,7 @@ services:
       PGID: 100
       UMASK: "000"
       TZ: America/Toronto
+      VNC_PASSWORD: ${KRUSADER_VNC_PASSWORD}
     volumes:
       - /mnt/user/appdata/binhex-krusader:/config
       - /mnt/user:/media
