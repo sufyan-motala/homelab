@@ -144,7 +144,7 @@ services:
     container_name: binhex-krusader
     restart: unless-stopped
     networks:
-      - media_net
+      - homelab_net
     ports:
       - "6080:6080"
     environment:
