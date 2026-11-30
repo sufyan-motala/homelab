@@ -138,3 +138,20 @@ services:
       - /mnt/user/appdata/scrutiny:/opt/scrutiny/config
       - /run/udev:/run/udev:ro
       - /dev/disk:/dev/disk:ro
+
+  binhex-krusader:
+    image: binhex/arch-krusader:latest
+    container_name: binhex-krusader
+    restart: unless-stopped
+    networks:
+      - media_net
+    ports:
+      - "6080:6080"
+    environment:
+      PUID: 99
+      PGID: 100
+      UMASK: "000"
+      TZ: America/Toronto
+    volumes:
+      - /mnt/user/appdata/binhex-krusader:/config
+      - /mnt/user:/media
