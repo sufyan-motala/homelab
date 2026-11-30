@@ -93,6 +93,19 @@ services:
     volumes:
       - /mnt/user/appdata/seerr:/config
 
+  tautulli:
+    image: lscr.io/linuxserver/tautulli:latest
+    container_name: tautulli
+    restart: unless-stopped
+    networks:
+      - homelab_net
+    ports:
+      - "8181:8181"
+    environment:
+      <<: *common-env
+    volumes:
+      - /mnt/user/appdata/tautulli:/config
+
   sabnzbd:
     image: ghcr.io/hotio/sabnzbd:latest
     container_name: sabnzbd
@@ -122,6 +135,24 @@ services:
       - /mnt/user/data/media:/data/media
     # devices:
     #   - /dev/dri:/dev/dri
+
+  scrypted:
+    image: ghcr.io/koush/scrypted:latest
+    container_name: scrypted
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TZ: America/Toronto
+    volumes:
+      - /mnt/user/appdata/scrypted:/server/volume
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    restart: unless-stopped
+    networks:
+      - homelab_net
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
 
   scrutiny:
     image: ghcr.io/analogj/scrutiny:master-omnibus
