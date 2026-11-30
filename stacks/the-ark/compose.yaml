@@ -64,6 +64,22 @@ services:
     volumes:
       - /mnt/user/appdata/prowlarr:/config
 
+  recyclarr:
+    image: ghcr.io/recyclarr/recyclarr:latest
+    container_name: recyclarr
+    restart: unless-stopped
+    user: 99:100
+    networks:
+      - homelab_net
+    environment:
+      TZ: America/Toronto
+      RECYCLARR_API_KEY: ${RECYCLARR_API_KEY}
+      SONARR_API_KEY: ${SONARR_API_KEY}
+      RADARR_API_KEY: ${RADARR_API_KEY}
+    volumes:
+      - /mnt/user/appdata/recyclarr:/config
+      - ./recyclarr.yml:/config/recyclarr.yml:ro
+
   seerr:
     image: ghcr.io/hotio/seerr:latest
     container_name: seerr
