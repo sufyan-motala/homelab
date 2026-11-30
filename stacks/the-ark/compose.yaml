@@ -65,7 +65,7 @@ services:
       - /mnt/user/appdata/prowlarr:/config
 
   recyclarr:
-    image: ghcr.io/recyclarr/recyclarr:latest
+    image: ghcr.io/recyclarr/recyclarr:9
     container_name: recyclarr
     restart: unless-stopped
     user: 99:100
@@ -124,17 +124,17 @@ services:
     #   - /dev/dri:/dev/dri
 
   scrutiny:
-      image: ghcr.io/analogj/scrutiny:master-omnibus
-      container_name: scrutiny
-      restart: unless-stopped
-      privileged: true
-      networks:
-        - homelab_net
-      ports:
-        - "8082:8080"
-      environment:
-        TZ: America/Toronto
-      volumes:
-        - /mnt/user/appdata/scrutiny:/opt/scrutiny/config
-        - /run/udev:/run/udev:ro
-        - /dev/disk:/dev/disk:ro
+    image: ghcr.io/analogj/scrutiny:master-omnibus
+    container_name: scrutiny
+    restart: unless-stopped
+    privileged: true
+    networks:
+      - homelab_net
+    ports:
+      - "8082:8080"
+    environment:
+      TZ: America/Toronto
+    volumes:
+      - /mnt/user/appdata/scrutiny:/opt/scrutiny/config
+      - /run/udev:/run/udev:ro
+      - /dev/disk:/dev/disk:ro
