@@ -1,0 +1,126 @@
+x-common-env: &common-env
+  PUID: 99
+  PGID: 100
+  UMASK: "002"
+  TZ: America/Toronto
+
+networks:
+  homelab_net:
+    driver: bridge
+
+services:
+  sonarr:
+    image: ghcr.io/hotio/sonarr:latest
+    container_name: sonarr
+    restart: unless-stopped
+    networks:
+      - homelab_net
+    ports:
+      - "8989:8989"
+    environment:
+      <<: *common-env
+    volumes:
+      - /mnt/user/appdata/sonarr:/config
+      - /mnt/user/data:/data
+
+  radarr:
+    image: ghcr.io/hotio/radarr:latest
+    container_name: radarr
+    restart: unless-stopped
+    networks:
+      - homelab_net
+    ports:
+      - "7878:7878"
+    environment:
+      <<: *common-env
+    volumes:
+      - /mnt/user/appdata/radarr:/config
+      - /mnt/user/data:/data
+
+  bazarr:
+    image: ghcr.io/hotio/bazarr:latest
+    container_name: bazarr
+    restart: unless-stopped
+    networks:
+      - homelab_net
+    ports:
+      - "6767:6767"
+    environment:
+      <<: *common-env
+    volumes:
+      - /mnt/user/appdata/bazarr:/config
+      - /mnt/user/data:/data
+
+  prowlarr:
+    image: ghcr.io/hotio/prowlarr:latest
+    container_name: prowlarr
+    restart: unless-stopped
+    networks:
+      - homelab_net
+    ports:
+      - "9696:9696"
+    environment:
+      <<: *common-env
+    volumes:
+      - /mnt/user/appdata/prowlarr:/config
+
+  seerr:
+    image: ghcr.io/hotio/seerr:latest
+    container_name: seerr
+    restart: unless-stopped
+    networks:
+      - homelab_net
+    ports:
+      - "5055:5055"
+    environment:
+      <<: *common-env
+    volumes:
+      - /mnt/user/appdata/seerr:/config
+
+  sabnzbd:
+    image: ghcr.io/hotio/sabnzbd:latest
+    container_name: sabnzbd
+    restart: unless-stopped
+    networks:
+      - homelab_net
+    ports:
+      - "8081:8080"
+    environment:
+      <<: *common-env
+    volumes:
+      - /mnt/user/appdata/sabnzbd:/config
+      - /mnt/cache/data:/data
+
+  binhex-plex:
+    image: binhex/arch-plex:latest
+    container_name: binhex-plex
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      PUID: 99
+      PGID: 100
+      UMASK: "000"
+      TZ: America/Toronto
+    volumes:
+      - /mnt/user/appdata/binhex-plex:/config
+      - /mnt/user/data/media:/data/media
+    # devices:
+    #   - /dev/dri:/dev/dri
+
+  scrutiny:
+    image: ghcr.io/analogj/scrutiny:master-omnibus
+    container_name: scrutiny
+    restart: unless-stopped
+    networks:
+      - homelab_net
+    ports:
+      - "8082:8080"
+    cap_add:
+      - SYS_RAWIO
+      - SYS_ADMIN
+    environment:
+      TZ: America/Toronto
+    volumes:
+      - /mnt/user/appdata/scrutiny:/opt/scrutiny/config
+      - /run/udev:/run/udev:ro
+      - /dev/disk:/dev/disk:ro
