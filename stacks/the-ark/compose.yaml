@@ -12,7 +12,7 @@ services:
   sonarr:
     image: ghcr.io/hotio/sonarr:latest
     container_name: sonarr
-    restart: unless-stopped
+    restart: always
     networks:
       - homelab_net
     ports:
@@ -26,7 +26,7 @@ services:
   radarr:
     image: ghcr.io/hotio/radarr:latest
     container_name: radarr
-    restart: unless-stopped
+    restart: always
     networks:
       - homelab_net
     ports:
@@ -40,7 +40,7 @@ services:
   bazarr:
     image: ghcr.io/hotio/bazarr:latest
     container_name: bazarr
-    restart: unless-stopped
+    restart: always
     networks:
       - homelab_net
     ports:
@@ -51,10 +51,33 @@ services:
       - /mnt/user/appdata/bazarr:/config
       - /mnt/user/data:/data
 
+  subgen:
+    image: mccloud/subgen:latest
+    container_name: subgen
+    restart: always
+    networks:
+      - homelab_net
+    environment:
+      TZ: America/Toronto
+      WHISPER_MODEL: medium
+      TRANSCRIBE_DEVICE: cuda
+      CLEAR_VRAM_ON_COMPLETE: "True"
+      WEBHOOKPORT: "9000"
+      PROCADDEDMEDIA: "False"
+    volumes:
+      - /mnt/user/appdata/subgen:/subgen/models
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
   prowlarr:
     image: ghcr.io/hotio/prowlarr:latest
     container_name: prowlarr
-    restart: unless-stopped
+    restart: always
     networks:
       - homelab_net
     ports:
@@ -67,7 +90,7 @@ services:
   recyclarr:
     image: ghcr.io/recyclarr/recyclarr:9
     container_name: recyclarr
-    restart: unless-stopped
+    restart: always
     user: 99:100
     networks:
       - homelab_net
@@ -83,7 +106,7 @@ services:
   seerr:
     image: ghcr.io/hotio/seerr:latest
     container_name: seerr
-    restart: unless-stopped
+    restart: always
     networks:
       - homelab_net
     ports:
@@ -96,7 +119,7 @@ services:
   tautulli:
     image: lscr.io/linuxserver/tautulli:latest
     container_name: tautulli
-    restart: unless-stopped
+    restart: always
     networks:
       - homelab_net
     ports:
@@ -109,7 +132,7 @@ services:
   sabnzbd:
     image: ghcr.io/hotio/sabnzbd:latest
     container_name: sabnzbd
-    restart: unless-stopped
+    restart: always
     networks:
       - homelab_net
     ports:
@@ -123,33 +146,49 @@ services:
   binhex-plex:
     image: binhex/arch-plex:latest
     container_name: binhex-plex
-    restart: unless-stopped
+    restart: always
     network_mode: host
     environment:
       PUID: 99
       PGID: 100
       UMASK: "000"
       TZ: America/Toronto
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: all
     volumes:
       - /mnt/user/appdata/binhex-plex:/config
       - /mnt/user/data/media:/data/media
-    # devices:
-    #   - /dev/dri:/dev/dri
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
 
   scrypted:
     image: ghcr.io/koush/scrypted:latest
     container_name: scrypted
-    restart: unless-stopped
+    restart: always
     network_mode: host
     environment:
       TZ: America/Toronto
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: all
     volumes:
       - /mnt/user/appdata/scrypted:/server/volume
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
 
   cloudflared:
     image: cloudflare/cloudflared:latest
     container_name: cloudflared
-    restart: unless-stopped
+    restart: always
     networks:
       - homelab_net
     command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
@@ -157,7 +196,7 @@ services:
   scrutiny:
     image: ghcr.io/analogj/scrutiny:master-omnibus
     container_name: scrutiny
-    restart: unless-stopped
+    restart: always
     privileged: true
     networks:
       - homelab_net
@@ -173,7 +212,7 @@ services:
   binhex-krusader:
     image: binhex/arch-krusader:latest
     container_name: binhex-krusader
-    restart: unless-stopped
+    restart: always
     networks:
       - homelab_net
     ports:
