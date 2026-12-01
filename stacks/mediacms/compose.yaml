@@ -57,7 +57,7 @@ services:
       FRONTEND_HOST: https://videos.sufyan.ca
     volumes:
       - /mnt/user/data/media/mediacms:/home/mediacms.io/mediacms/media_files
-      - ./local_settings.py:/home/mediacms.io/mediacms/cms/local_settings.py:ro
+      - ./local_settings.py:/home/mediacms.io/mediacms/deploy/docker/local_settings.py:ro
 
 networks:
   homelab_net:
