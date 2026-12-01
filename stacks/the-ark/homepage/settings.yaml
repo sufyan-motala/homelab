@@ -1,0 +1,15 @@
+title: The Ark
+theme: dark
+color: slate
+headerStyle: clean
+statusStyle: dot
+layout:
+  Media:
+    style: row
+    columns: 3
+  Automation:
+    style: row
+    columns: 3
+  System:
+    style: row
+    columns: 3

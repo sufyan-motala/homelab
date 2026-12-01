@@ -1,0 +1,101 @@
+- Media:
+    - Plex:
+        icon: plex.png
+        href: http://192.168.1.201:32400/web
+        server: unraid
+        container: binhex-plex
+        widget:
+          type: tautulli
+          url: http://tautulli:8181
+          key: { { HOMEPAGE_VAR_TAUTULLI_KEY } }
+          enableUser: true
+          showEpisodeNumber: true
+
+    - Seerr:
+        icon: overseerr.png
+        href: https://requests.sufyan.ca
+        server: unraid
+        container: seerr
+        widget:
+          type: seerr
+          url: http://seerr:5055
+          key: { { HOMEPAGE_VAR_SEERR_KEY } }
+
+    - Tautulli:
+        icon: tautulli.png
+        href: http://192.168.1.201:8181
+        server: unraid
+        container: tautulli
+
+- Automation:
+    - Sonarr:
+        icon: sonarr.png
+        href: http://192.168.1.201:8989
+        server: unraid
+        container: sonarr
+        widget:
+          type: sonarr
+          url: http://sonarr:8989
+          key: { { HOMEPAGE_VAR_SONARR_KEY } }
+
+    - Radarr:
+        icon: radarr.png
+        href: http://192.168.1.201:7878
+        server: unraid
+        container: radarr
+        widget:
+          type: radarr
+          url: http://radarr:7878
+          key: { { HOMEPAGE_VAR_RADARR_KEY } }
+
+    - Bazarr:
+        icon: bazarr.png
+        href: http://192.168.1.201:6767
+        server: unraid
+        container: bazarr
+        widget:
+          type: bazarr
+          url: http://bazarr:6767
+          key: { { HOMEPAGE_VAR_BAZARR_KEY } }
+
+    - Prowlarr:
+        icon: prowlarr.png
+        href: http://192.168.1.201:9696
+        server: unraid
+        container: prowlarr
+        widget:
+          type: prowlarr
+          url: http://prowlarr:9696
+          key: { { HOMEPAGE_VAR_PROWLARR_KEY } }
+
+    - SABnzbd:
+        icon: sabnzbd.png
+        href: http://192.168.1.201:8081
+        server: unraid
+        container: sabnzbd
+        widget:
+          type: sabnzbd
+          url: http://sabnzbd:8080
+          key: { { HOMEPAGE_VAR_SABNZBD_KEY } }
+
+- System:
+    - Scrutiny:
+        icon: scrutiny.png
+        href: http://192.168.1.201:8082
+        server: unraid
+        container: scrutiny
+        widget:
+          type: scrutiny
+          url: http://scrutiny:8080
+
+    - Scrypted:
+        icon: scrypted.png
+        href: https://192.168.1.201:10443
+        server: unraid
+        container: scrypted
+
+    - Krusader:
+        icon: krusader.png
+        href: http://192.168.1.201:6080/vnc.html
+        server: unraid
+        container: binhex-krusader
