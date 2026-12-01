@@ -1,65 +1,250 @@
+x-common-env: &common-env
+  PUID: 99
+  PGID: 100
+  UMASK: "002"
+  TZ: America/Toronto
+
+networks:
+  homelab_net:
+    driver: bridge
+
 services:
-  mediacms-db:
-    image: postgres:15-alpine
-    container_name: mediacms-db
-    restart: always
-    networks:
-      - homelab_net
-    environment:
-      POSTGRES_USER: mediacms
-      POSTGRES_PASSWORD: ${MEDIACMS_DB_PASSWORD}
-      POSTGRES_DB: mediacms
-    volumes:
-      - /mnt/user/appdata/mediacms/postgres:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U mediacms"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  mediacms-redis:
-    image: redis:alpine
-    container_name: mediacms-redis
-    restart: always
-    networks:
-      - homelab_net
-
-  mediacms:
-    image: mediacms/mediacms:latest
-    container_name: mediacms
+  sonarr:
+    image: ghcr.io/hotio/sonarr:latest
+    container_name: sonarr
     restart: always
     networks:
       - homelab_net
     ports:
-      - "8090:80"
-    depends_on:
-      mediacms-db:
-        condition: service_healthy
-      mediacms-redis:
-        condition: service_started
+      - "8989:8989"
+    environment:
+      <<: *common-env
+    volumes:
+      - /mnt/user/appdata/sonarr:/config
+      - /mnt/user/data:/data
+
+  radarr:
+    image: ghcr.io/hotio/radarr:latest
+    container_name: radarr
+    restart: always
+    networks:
+      - homelab_net
+    ports:
+      - "7878:7878"
+    environment:
+      <<: *common-env
+    volumes:
+      - /mnt/user/appdata/radarr:/config
+      - /mnt/user/data:/data
+
+  bazarr:
+    image: ghcr.io/hotio/bazarr:latest
+    container_name: bazarr
+    restart: always
+    networks:
+      - homelab_net
+    ports:
+      - "6767:6767"
+    environment:
+      <<: *common-env
+    volumes:
+      - /mnt/user/appdata/bazarr:/config
+      - /mnt/user/data:/data
+
+  subgen:
+    image: mccloud/subgen:latest
+    container_name: subgen
+    restart: always
+    networks:
+      - homelab_net
     environment:
       TZ: America/Toronto
-      ENABLE_UWSGI: "yes"
-      ENABLE_NGINX: "yes"
-      ENABLE_CELERY_SHORT: "yes"
-      ENABLE_CELERY_LONG: "yes"
-      ENABLE_CELERY_BEAT: "yes"
-      ENABLE_MIGRATIONS: "yes"
-      CELERY_WORKER_CONCURRENCY: "1"
-      POSTGRES_USER: mediacms
-      POSTGRES_PASSWORD: ${MEDIACMS_DB_PASSWORD}
-      POSTGRES_DB: mediacms
-      POSTGRES_HOST: mediacms-db
-      REDIS_LOCATION: redis://mediacms-redis:6379/1
-      ADMIN_USER: admin
-      ADMIN_PASSWORD: ${MEDIACMS_ADMIN_PASSWORD}
-      ADMIN_EMAIL: admin@sufyan.ca
-      FRONTEND_HOST: https://videos.sufyan.ca
+      WHISPER_MODEL: medium
+      TRANSCRIBE_DEVICE: cuda
+      CLEAR_VRAM_ON_COMPLETE: "True"
+      WEBHOOKPORT: "9000"
+      PROCADDEDMEDIA: "False"
     volumes:
-      - /mnt/user/data/media/mediacms:/home/mediacms.io/mediacms/media_files
-      - ./local_settings.py:/home/mediacms.io/mediacms/deploy/docker/local_settings.py:ro
+      - /mnt/user/appdata/subgen:/subgen/models
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
 
-networks:
-  homelab_net:
-    name: the-ark_homelab_net
-    external: true
+  prowlarr:
+    image: ghcr.io/hotio/prowlarr:latest
+    container_name: prowlarr
+    restart: always
+    networks:
+      - homelab_net
+    ports:
+      - "9696:9696"
+    environment:
+      <<: *common-env
+    volumes:
+      - /mnt/user/appdata/prowlarr:/config
+
+  recyclarr:
+    image: ghcr.io/recyclarr/recyclarr:9
+    container_name: recyclarr
+    restart: always
+    user: 99:100
+    networks:
+      - homelab_net
+    environment:
+      TZ: America/Toronto
+      RECYCLARR_API_KEY: ${RECYCLARR_API_KEY}
+      SONARR_API_KEY: ${SONARR_API_KEY}
+      RADARR_API_KEY: ${RADARR_API_KEY}
+    volumes:
+      - /mnt/user/appdata/recyclarr:/config
+      - ./recyclarr.yml:/config/recyclarr.yml:ro
+
+  seerr:
+    image: ghcr.io/hotio/seerr:latest
+    container_name: seerr
+    restart: always
+    networks:
+      - homelab_net
+    ports:
+      - "5055:5055"
+    environment:
+      <<: *common-env
+    volumes:
+      - /mnt/user/appdata/seerr:/config
+
+  tautulli:
+    image: lscr.io/linuxserver/tautulli:latest
+    container_name: tautulli
+    restart: always
+    networks:
+      - homelab_net
+    ports:
+      - "8181:8181"
+    environment:
+      <<: *common-env
+    volumes:
+      - /mnt/user/appdata/tautulli:/config
+
+  sabnzbd:
+    image: ghcr.io/hotio/sabnzbd:latest
+    container_name: sabnzbd
+    restart: always
+    networks:
+      - homelab_net
+    ports:
+      - "8081:8080"
+    environment:
+      <<: *common-env
+    volumes:
+      - /mnt/user/appdata/sabnzbd:/config
+      - /mnt/cache/data:/data
+
+  binhex-plex:
+    image: binhex/arch-plex:latest
+    container_name: binhex-plex
+    restart: always
+    network_mode: host
+    environment:
+      PUID: 99
+      PGID: 100
+      UMASK: "000"
+      TZ: America/Toronto
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: all
+    volumes:
+      - /mnt/user/appdata/binhex-plex:/config
+      - /mnt/user/data/media:/data/media
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  scrypted:
+    image: ghcr.io/koush/scrypted:latest
+    container_name: scrypted
+    restart: always
+    network_mode: host
+    environment:
+      TZ: America/Toronto
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: all
+    volumes:
+      - /mnt/user/appdata/scrypted:/server/volume
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    restart: always
+    networks:
+      - homelab_net
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+
+  scrutiny:
+    image: ghcr.io/analogj/scrutiny:master-omnibus
+    container_name: scrutiny
+    restart: always
+    privileged: true
+    networks:
+      - homelab_net
+    ports:
+      - "8082:8080"
+    environment:
+      TZ: America/Toronto
+    volumes:
+      - /mnt/user/appdata/scrutiny:/opt/scrutiny/config
+      - /run/udev:/run/udev:ro
+      - /dev/disk:/dev/disk:ro
+
+  binhex-krusader:
+    image: binhex/arch-krusader:latest
+    container_name: binhex-krusader
+    restart: always
+    networks:
+      - homelab_net
+    ports:
+      - "6080:6080"
+    environment:
+      PUID: 99
+      PGID: 100
+      UMASK: "000"
+      TZ: America/Toronto
+      VNC_PASSWORD: ${KRUSADER_VNC_PASSWORD}
+    volumes:
+      - /mnt/user/appdata/binhex-krusader:/config
+      - /mnt/user:/media
+
+  homepage:
+    image: ghcr.io/gethomepage/homepage:latest
+    container_name: homepage
+    restart: always
+    networks:
+      - homelab_net
+    ports:
+      - "3000:3000"
+    environment:
+      TZ: America/Toronto
+      HOMEPAGE_ALLOWED_HOSTS: 192.168.1.201:3000 # Add your domain here if exposing via Cloudflare, e.g. dash.sufyan.ca
+      HOMEPAGE_VAR_SONARR_KEY: ${SONARR_API_KEY}
+      HOMEPAGE_VAR_RADARR_KEY: ${RADARR_API_KEY}
+      HOMEPAGE_VAR_BAZARR_KEY: ${BAZARR_API_KEY}
+      HOMEPAGE_VAR_PROWLARR_KEY: ${PROWLARR_API_KEY}
+      HOMEPAGE_VAR_SABNZBD_KEY: ${SABNZBD_API_KEY}
+      HOMEPAGE_VAR_SEERR_KEY: ${SEERR_API_KEY}
+      HOMEPAGE_VAR_TAUTULLI_KEY: ${TAUTULLI_API_KEY}
+    volumes:
+      - ./homepage:/app/config
+      - /var/run/docker.sock:/var/run/docker.sock:ro
