@@ -4,7 +4,7 @@ FRONTEND_HOST = "https://videos.sufyan.ca"
 CSRF_TRUSTED_ORIGINS = ["https://videos.sufyan.ca"]
 PORTAL_NAME = "Sufyan's Videos"
 
-# Database & Redis (read from compose.yaml environment)
+# Database
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
@@ -16,9 +16,21 @@ DATABASES = {
     }
 }
 
+# Redis, Cache & Celery
 REDIS_LOCATION = os.environ.get("REDIS_LOCATION", "redis://mediacms-redis:6379/1")
+BROKER_URL = REDIS_LOCATION
 CELERY_BROKER_URL = REDIS_LOCATION
 CELERY_RESULT_BACKEND = REDIS_LOCATION
+
+CACHES = {
+    "default": {
+        "BACKEND": "django_redis.cache.RedisCache",
+        "LOCATION": REDIS_LOCATION,
+        "OPTIONS": {
+            "CLIENT_CLASS": "django_redis.client.DefaultClient",
+        },
+    }
+}
 
 # Public viewing, no guest signups
 GLOBAL_LOGIN_REQUIRED = False
