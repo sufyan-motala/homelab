@@ -185,6 +185,17 @@ services:
               count: 1
               capabilities: [gpu]
 
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: homeassistant
+    restart: always
+    network_mode: host # needed for LAN device discovery (mDNS/SSDP, HomeKit, ESPHome)
+    environment:
+      TZ: America/Toronto
+    volumes:
+      - /mnt/user/appdata/homeassistant:/config
+      - /etc/localtime:/etc/localtime:ro
+
   cloudflared:
     image: cloudflare/cloudflared:latest
     container_name: cloudflared

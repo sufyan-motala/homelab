@@ -104,6 +104,12 @@
         server: unraid
         container: scrypted
 
+    - Home Assistant:
+        icon: home-assistant.png
+        href: http://192.168.1.201:8123
+        server: unraid
+        container: homeassistant
+
     - Krusader:
         icon: krusader.png
         href: http://192.168.1.201:6080/vnc.html

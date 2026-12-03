@@ -24,7 +24,7 @@ UDM Pro (192.168.1.1) ── gateway, UniFi Network 11.1
 
 | Item | Value |
 | --- | --- |
-| OS | Unraid 7.4.1 (hostname `Tower`) |
+| OS | Unraid 7.4.1 (hostname `the-ark`, SMB `\\the-ark`, mDNS `the-ark.local`) |
 | CPU | Intel Xeon E5-2697 v4 (18c/36t) |
 | RAM | 16 GB |
 | GPU | NVIDIA RTX 3060 Ti (driver 620.x via `nvidia-driver` plugin). Shared by Plex, Scrypted, and subgen |
@@ -120,6 +120,7 @@ All on the `the-ark_homelab_net` bridge network unless noted. Common env: `PUID=
 | recyclarr | — | Syncs TRaSH quality profiles to Sonarr/Radarr (`recyclarr.yml`) |
 | sabnzbd | 8081 → 8080 | Usenet downloader (uses `/mnt/cache/data` directly) |
 | scrypted | 10443 (host network) | Camera / HomeKit bridge, GPU |
+| homeassistant | 8123 (host network) | Home Assistant (container install, LAN only). Config in `/mnt/user/appdata/homeassistant` and managed in the HA UI, not in this repo |
 | scrutiny | 8082 → 8080 | Disk SMART monitoring |
 | binhex-krusader | 6080 | Web file manager (`/mnt/user` → `/media`) |
 | homepage | 3000 | Dashboard. Config in `stacks/the-ark/homepage/`. Includes Plex, Tautulli, Unraid, UniFi and Komodo widgets. No bookmarks or search |
