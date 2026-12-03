@@ -48,13 +48,14 @@ k read '{"type":"ListUpdates","params":{}}'    # deploy/procedure history
 
 1. Edit `stacks/<stack>/compose.yaml` (or its config files) locally.
 2. Commit and push to `main`.
-3. **That's it. Pushing deploys.** Komodo polls every minute (`DeployStackIfChanged`) and redeploys any stack whose files changed.
+3. **That's it. Pushing deploys.** Komodo polls every minute (`DeployStackIfChanged`). A `compose.yaml` change triggers a full redeploy of that stack. A change to a file in the stack's Komodo `config_files` restarts only that service. Other files deploy nothing. See the table in `README.md`.
 
 **A push to `main` is a production deploy.** Only push when the user has asked you to. Validate first (`docker compose -f stacks/<stack>/compose.yaml config -q` with dummy env vars if needed). After pushing, confirm with `ListStacks` that the stack is `running` and its `deployed_hash` matches, or check `docker ps` on the-ark.
 
 Side effects to keep in mind:
 
-- Each deploy runs `docker compose pull`, so a change to one file in `the-ark` can update and restart **every** `:latest` container in that stack (Plex included). Mention this to the user before pushing.
+- A full redeploy (any `compose.yaml` change) runs `docker compose pull`, so it can update and restart **every** `:latest` container in that stack (Plex included). Mention this to the user before pushing.
+- When you add a new config file that a container mounts (e.g. a new file in `homepage/`), add it to that stack's `config_files` in Komodo (`UpdateStack`; the list is replaced as a whole, so read it first and append), with `services` and `requires: Restart`. Then update the table in `README.md`. Otherwise changes to that file never deploy.
 - Komodo updates its server checkout with `git pull --rebase`, which **fails if an untracked file sits where a newly tracked file is added**. Homepage generates missing config files (e.g. `custom.css`, `proxmox.yaml`) inside the mounted `homepage/` dir in that checkout. Before committing a new file there, check `ssh the-ark 'git -C /etc/komodo/stacks/the-ark status --short'`. If it shows a clash, add the path to that checkout's `.git/info/exclude` (git silently overwrites ignored files) with the user's approval.
 
 New secret variables must be added to the stack's Environment in Komodo **before** pushing the compose change that uses them. Ask the user to do this, or get their approval to do it via the API. Keep `.env.example` in sync.

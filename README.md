@@ -71,9 +71,25 @@ Komodo (v2.3.4) runs on the-ark and is the only way stacks get deployed.
 
 ### Pushing to `main` deploys automatically
 
-Komodo procedures `poll-the-ark-stack` and `poll-mediacms-stack` run **every minute** and execute `DeployStackIfChanged`. Within about a minute of a push, any stack whose files changed is pulled and redeployed (`docker compose up -d`). Stack webhooks are also enabled in Komodo. No manual deploy step is needed, so treat a push to `main` as a production deploy.
+Komodo procedures `poll-the-ark-stack` and `poll-mediacms-stack` run **every minute** and execute `DeployStackIfChanged`. Stack webhooks are also enabled in Komodo. No manual deploy step is needed, so treat a push to `main` as a production deploy. What happens depends on which files changed:
 
-A deploy runs `git checkout -f main && git pull --rebase`, then `docker compose pull` and `up -d`. Because of the `pull`, **any change to a stack also updates every `:latest` image in that stack** and recreates those containers.
+| Change | Result |
+| --- | --- |
+| `compose.yaml` | Full redeploy: `git pull`, `docker compose pull`, `up -d`. Because of the `pull`, **every `:latest` image in the stack is updated** and those containers are recreated |
+| A file in the stack's Komodo `config_files` list (below) | Only the listed service is restarted. No image pull |
+| Any other file (docs, `.env.example`, new unlisted files) | Nothing deploys |
+
+Komodo `config_files` (set in each Stack's config in Komodo, not in this repo):
+
+| Stack | File | Restarts |
+| --- | --- | --- |
+| the-ark | `homepage/bookmarks.yaml`, `docker.yaml`, `services.yaml`, `settings.yaml`, `widgets.yaml` | homepage |
+| the-ark | `recyclarr.yml` | recyclarr |
+| mediacms | `local_settings.py` | mediacms |
+
+A file mounted into a container must be added to this list, or changes to it won't deploy. A manual deploy also works: **Deploy** in the Komodo UI, or the `DeployStack` API call.
+
+Komodo updates its server checkout with `git checkout -f main && git pull --rebase`.
 
 ### Other scheduled procedures
 
