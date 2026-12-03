@@ -153,5 +153,6 @@ stacks/
     ├── compose.yaml
     ├── .env.example
     └── local_settings.py
-.env                     # local only (gitignored): UNIFI_API_KEY, KOMODO_API_KEY, KOMODO_API_SECRET
+.env.example             # template for .env
+.env                     # local only (gitignored): UNIFI/KOMODO/UNRAID API keys for managing the lab from this machine
 ```
