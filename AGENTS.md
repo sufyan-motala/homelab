@@ -24,6 +24,7 @@ Never commit secrets, tokens, passwords, API keys, WAN IP addresses, MAC address
 | UDM Pro | UniFi Network Integration API, key in local `.env` as `UNIFI_API_KEY` |
 | Home Assistant | <http://192.168.1.201:8123>. REST API, `Authorization: Bearer $HASS_TOKEN` |
 | Plex | <http://192.168.1.201:32400>, `?X-Plex-Token=$PLEX_TOKEN` |
+| Technitium DNS | <http://192.168.1.201:5380>, user `admin`, password `TECHNITIUM_ADMIN_PASSWORD` in local `.env` |
 
 All keys live in the gitignored `.env` at the repo root. `.env.example` lists them and where each is created. Keep it in sync when adding a key. Load them without printing: `set -a; . ./.env; set +a`. Never echo, log, or commit their values.
 

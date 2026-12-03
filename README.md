@@ -120,6 +120,7 @@ All on the `the-ark_homelab_net` bridge network unless noted. Common env: `PUID=
 | recyclarr | — | Syncs TRaSH quality profiles to Sonarr/Radarr (`recyclarr.yml`) |
 | sabnzbd | 8081 → 8080 | Usenet downloader (uses `/mnt/cache/data` directly) |
 | scrypted | 10443 (host network) | Camera / HomeKit bridge, GPU |
+| technitium | 53 tcp/udp, 5380 UI (host network) | Technitium DNS server. Not yet handed out by the UDM's DHCP. Planned to become the **secondary** DNS once a dedicated DNS server exists |
 | homeassistant | 8123 (host network) | Home Assistant (container install, LAN only). Config in `/mnt/user/appdata/homeassistant` and managed in the HA UI, not in this repo |
 | scrutiny | 8082 → 8080 | Disk SMART monitoring |
 | binhex-krusader | 6080 | Web file manager (`/mnt/user` → `/media`) |
