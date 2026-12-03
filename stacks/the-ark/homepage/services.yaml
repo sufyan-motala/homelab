@@ -109,6 +109,12 @@
         href: http://192.168.1.201:5380
         server: unraid
         container: technitium
+        widget:
+          type: technitium
+          url: http://192.168.1.201:5380
+          key: "{{HOMEPAGE_VAR_TECHNITIUM_KEY}}"
+          range: LastDay
+          fields: ["totalQueries", "totalCached", "totalServerFailure", "totalClients"]
 
     - Home Assistant:
         icon: home-assistant.png
