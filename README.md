@@ -12,13 +12,26 @@ Internet
    ├── Cloudflare Tunnel (cloudflared container) ──► requests.sufyan.ca, videos.sufyan.ca
    │
 UDM Pro (192.168.1.1) ── gateway, UniFi Network 11.1
-   │   Network: "Default" 192.168.1.0/24, VLAN 1 (no other VLANs)
+   │   Network: "Default" 192.168.1.0/24, VLAN 1 (no other VLANs), IPv6 disabled
+   │   DHCP: .11–.200, DNS handed out = 192.168.1.201 (Technitium) only
    │   Wi-Fi: main SSID + IoT SSID, both on Default
    │
    ├── UAP-nanoHD (192.168.1.3)
    ├── UAP-AC-LR  (192.168.1.4) ── currently offline
    └── the-ark    (192.168.1.201) ── Unraid, all services
 ```
+
+## DNS
+
+| Component | Setting |
+| --- | --- |
+| Clients | Get **`192.168.1.201` (Technitium on the-ark) as their only DNS server** via UDM DHCP |
+| Technitium | Forwards to `1.1.1.1` / `8.8.8.8` (unfiltered). Tuning in `stacks/the-ark/technitium/configure.sh` |
+| UDM Pro | Upstream (WAN) DNS `1.1.1.1` / `8.8.8.8`. Only used by the UDM itself |
+| the-ark host | Uses `192.168.1.1` (static, in Unraid network settings). Keep it that way, so the-ark can resolve while Docker is down |
+| IPv6 | Disabled on the Default network, so clients can't bypass Technitium via the UDM's IPv6 DNS |
+
+⚠️ **There is deliberately no fallback DNS server.** If Technitium or the-ark is down (reboot, Docker restart, array stop, Unraid identity/network changes), **the whole network loses DNS** until it's back. Emergency fix: in UniFi, set **Settings → Networks → Default → DHCP → DNS Server** back to Auto. Plan: a dedicated DNS server becomes primary, and the-ark becomes secondary (settings applied with the same `configure.sh`).
 
 ## the-ark
 
@@ -120,7 +133,7 @@ All on the `the-ark_homelab_net` bridge network unless noted. Common env: `PUID=
 | recyclarr | — | Syncs TRaSH quality profiles to Sonarr/Radarr (`recyclarr.yml`) |
 | sabnzbd | 8081 → 8080 | Usenet downloader (uses `/mnt/cache/data` directly) |
 | scrypted | 10443 (host network) | Camera / HomeKit bridge, GPU |
-| technitium | 53 tcp/udp, 5380 UI (host network) | Technitium DNS, tuned for latency: forwards over UDP to Cloudflare + Google concurrently, big cache with prefetch, instant serve-stale (expired entries answered from cache, refreshed in background), no blocking, no local DNSSEC. Settings are applied by `stacks/the-ark/technitium/configure.sh`. Not yet handed out by the UDM's DHCP. Planned to become the **secondary** DNS once a dedicated DNS server exists |
+| technitium | 53 tcp/udp, 5380 UI (host network) | Technitium DNS, tuned for latency: forwards over UDP to Cloudflare + Google concurrently, big cache with prefetch, instant serve-stale (expired entries answered from cache, refreshed in background), no blocking, no local DNSSEC. Settings are applied by `stacks/the-ark/technitium/configure.sh`. **The network's only DNS server** (see [DNS](#dns)) |
 | homeassistant | 8123 (host network) | Home Assistant (container install, LAN only). Config in `/mnt/user/appdata/homeassistant` and managed in the HA UI, not in this repo |
 | scrutiny | 8082 → 8080 | Disk SMART monitoring |
 | binhex-krusader | 6080 | Web file manager (`/mnt/user` → `/media`) |

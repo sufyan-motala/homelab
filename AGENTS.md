@@ -80,6 +80,8 @@ Do **not** run `docker compose up` by hand on the-ark. Doing so creates a second
 
 Read-only inspection (`docker ps`, `docker logs`, `cat`, `df`, `nvidia-smi`, Komodo `read` calls) is fine. **Ask the user before** anything that changes state: restarting or removing containers, deploying, editing files, or changing Unraid or UDM settings.
 
+⚠️ Technitium on the-ark is the **only DNS server for the whole network**. Anything that restarts Docker, the `technitium` container, or the-ark takes DNS down for every device. Warn the user before any such action.
+
 Never touch:
 
 - `/boot` (Unraid flash, OS config). Reading is fine.
