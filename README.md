@@ -123,7 +123,7 @@ All on the `the-ark_homelab_net` bridge network unless noted. Common env: `PUID=
 | homeassistant | 8123 (host network) | Home Assistant (container install, LAN only). Config in `/mnt/user/appdata/homeassistant` and managed in the HA UI, not in this repo |
 | scrutiny | 8082 → 8080 | Disk SMART monitoring |
 | binhex-krusader | 6080 | Web file manager (`/mnt/user` → `/media`) |
-| homepage | 3000 | Dashboard. Config in `stacks/the-ark/homepage/`. Includes Plex, Tautulli, Unraid, UniFi and Komodo widgets. No bookmarks or search |
+| homepage | 3000 | Dashboard. Config in `stacks/the-ark/homepage/`. Includes Plex, Tautulli, Home Assistant, Unraid, UniFi and Komodo widgets. No bookmarks or search |
 | cloudflared | — | Cloudflare Tunnel for public hostnames |
 
 Secrets: see `stacks/the-ark/.env.example`.
