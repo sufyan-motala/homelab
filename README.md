@@ -80,7 +80,7 @@ Komodo (v2.3.4) runs on the-ark and is the only way stacks get deployed.
 - **Komodo UI / API:** <http://192.168.1.201:9120>
 - Komodo itself (core + periphery + mongo) is **not** in this repo. Its compose file is at `/mnt/user/appdata/komodo/mongo.compose.yaml` with secrets in `compose.env` alongside it.
 - One Komodo server (`Local`) and two Stacks: `the-ark` and `mediacms`. Each tracks `sufyan-motala/homelab@main` over HTTPS (GitHub account token stored in Komodo), with run directory `stacks/<stack>` and env file `.env`.
-- Secrets are set in each Stack's **Environment** in Komodo. Komodo writes them to `.env` at deploy time. They are never committed. Each stack's `.env.example` lists the required variable names and must stay in sync with Komodo.
+- Secrets are set in each Stack's **Environment** in Komodo. Komodo writes them to `.env` at deploy time. They are never committed. Each stack's `.env.example` lists the required variable names (and where each value comes from) and must stay in sync with Komodo. `scripts/sync-env.sh` copies the-ark's values to the local `.env` used for managing the lab.
 
 ### Pushing to `main` deploys automatically
 
@@ -185,6 +185,8 @@ stacks/
     ├── compose.yaml
     ├── .env.example
     └── local_settings.py
-.env.example             # template for .env
-.env                     # local only (gitignored): UNIFI/KOMODO/UNRAID API keys for managing the lab from this machine
+scripts/
+└── sync-env.sh          # rebuilds local .env from Komodo
+.env.example             # template for .env (just the Komodo key; sync-env.sh fills the rest)
+.env                     # local only (gitignored): API keys for managing the lab from this machine
 ```
