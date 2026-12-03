@@ -13,3 +13,6 @@ layout:
   System:
     style: row
     columns: 3
+  Infrastructure:
+    style: row
+    columns: 3

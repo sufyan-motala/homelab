@@ -73,6 +73,8 @@ Komodo (v2.3.4) runs on the-ark and is the only way stacks get deployed.
 
 Komodo procedures `poll-the-ark-stack` and `poll-mediacms-stack` run **every minute** and execute `DeployStackIfChanged`. Within about a minute of a push, any stack whose files changed is pulled and redeployed (`docker compose up -d`). Stack webhooks are also enabled in Komodo. No manual deploy step is needed, so treat a push to `main` as a production deploy.
 
+A deploy runs `git checkout -f main && git pull --rebase`, then `docker compose pull` and `up -d`. Because of the `pull`, **any change to a stack also updates every `:latest` image in that stack** and recreates those containers.
+
 ### Other scheduled procedures
 
 | Procedure | Schedule | Notes |
@@ -104,7 +106,7 @@ All on the `the-ark_homelab_net` bridge network unless noted. Common env: `PUID=
 | scrypted | 10443 (host network) | Camera / HomeKit bridge, GPU |
 | scrutiny | 8082 → 8080 | Disk SMART monitoring |
 | binhex-krusader | 6080 | Web file manager (`/mnt/user` → `/media`) |
-| homepage | 3000 | Dashboard. Config in `stacks/the-ark/homepage/` |
+| homepage | 3000 | Dashboard. Config in `stacks/the-ark/homepage/`. Includes Unraid, UniFi and Komodo widgets. No bookmarks or search |
 | cloudflared | — | Cloudflare Tunnel for public hostnames |
 
 Secrets: see `stacks/the-ark/.env.example`.

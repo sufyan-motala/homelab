@@ -27,6 +27,12 @@
         server: unraid
         container: tautulli
 
+    - MediaCMS:
+        icon: mdi-play-box-multiple
+        href: https://videos.sufyan.ca
+        server: unraid
+        container: mediacms
+
 - Automation:
     - Sonarr:
         icon: sonarr.png
@@ -99,3 +105,35 @@
         href: http://192.168.1.201:6080/vnc.html
         server: unraid
         container: binhex-krusader
+
+- Infrastructure:
+    - Unraid:
+        icon: unraid.png
+        href: http://192.168.1.201
+        widget:
+          type: unraid
+          url: http://192.168.1.201
+          key: "{{HOMEPAGE_VAR_UNRAID_KEY}}"
+          pool1: cache
+          fields: ["status", "arrayUsedPercent", "pool1UsedPercent", "notifications"]
+
+    - UniFi:
+        icon: unifi.png
+        href: https://192.168.1.1
+        widget:
+          type: unifi
+          url: https://192.168.1.1
+          key: "{{HOMEPAGE_VAR_UNIFI_KEY}}"
+          fields: ["uptime", "wan", "lan_users", "wlan_users"]
+
+    - Komodo:
+        icon: komodo.png
+        href: http://192.168.1.201:9120
+        server: unraid
+        container: komodo-core-1
+        widget:
+          type: komodo
+          url: http://192.168.1.201:9120
+          key: "{{HOMEPAGE_VAR_KOMODO_KEY}}"
+          secret: "{{HOMEPAGE_VAR_KOMODO_SECRET}}"
+          showStacks: true

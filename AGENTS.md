@@ -52,6 +52,11 @@ k read '{"type":"ListUpdates","params":{}}'    # deploy/procedure history
 
 **A push to `main` is a production deploy.** Only push when the user has asked you to. Validate first (`docker compose -f stacks/<stack>/compose.yaml config -q` with dummy env vars if needed). After pushing, confirm with `ListStacks` that the stack is `running` and its `deployed_hash` matches, or check `docker ps` on the-ark.
 
+Side effects to keep in mind:
+
+- Each deploy runs `docker compose pull`, so a change to one file in `the-ark` can update and restart **every** `:latest` container in that stack (Plex included). Mention this to the user before pushing.
+- Komodo updates its server checkout with `git pull --rebase`, which **fails if an untracked file sits where a newly tracked file is added**. Homepage generates missing config files (e.g. `custom.css`, `proxmox.yaml`) inside the mounted `homepage/` dir in that checkout. Before committing a new file there, check `ssh the-ark 'git -C /etc/komodo/stacks/the-ark status --short'`. If it shows a clash, add the path to that checkout's `.git/info/exclude` (git silently overwrites ignored files) with the user's approval.
+
 New secret variables must be added to the stack's Environment in Komodo **before** pushing the compose change that uses them. Ask the user to do this, or get their approval to do it via the API. Keep `.env.example` in sync.
 
 Do **not** run `docker compose up` by hand on the-ark. Doing so creates a second compose project and conflicts with Komodo-managed containers. Do not edit files under `/etc/komodo/stacks/` on the server, because Komodo overwrites them on the next pull. Use `ListStacks` / `GetStack` to see what is deployed. `deployed_hash` can lag `latest_hash` when a commit didn't touch that stack's files, and that is normal.
