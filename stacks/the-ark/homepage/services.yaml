@@ -5,11 +5,9 @@
         server: unraid
         container: binhex-plex
         widget:
-          type: tautulli
-          url: http://tautulli:8181
-          key: "{{HOMEPAGE_VAR_TAUTULLI_KEY}}"
-          enableUser: true
-          showEpisodeNumber: true
+          type: plex
+          url: http://192.168.1.201:32400
+          key: "{{HOMEPAGE_VAR_PLEX_KEY}}"
 
     - Seerr:
         icon: overseerr.png
@@ -26,6 +24,12 @@
         href: http://192.168.1.201:8181
         server: unraid
         container: tautulli
+        widget:
+          type: tautulli
+          url: http://tautulli:8181
+          key: "{{HOMEPAGE_VAR_TAUTULLI_KEY}}"
+          enableUser: true
+          showEpisodeNumber: true
 
     - MediaCMS:
         icon: mdi-play-box-multiple
