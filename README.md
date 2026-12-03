@@ -1,1 +1,155 @@
 # homelab
+
+Infrastructure-as-code for my homelab. This repo holds the Docker Compose stacks running on **the-ark**, deployed by [Komodo](https://komo.do).
+
+> Last verified against the live server: 2026-12-03
+
+## Overview
+
+```text
+Internet
+   │
+   ├── Cloudflare Tunnel (cloudflared container) ──► requests.sufyan.ca, videos.sufyan.ca
+   │
+UDM Pro (192.168.1.1) ── gateway, UniFi Network 11.1
+   │   Network: "Default" 192.168.1.0/24, VLAN 1 (no other VLANs)
+   │   Wi-Fi: main SSID + IoT SSID, both on Default
+   │
+   ├── UAP-nanoHD (192.168.1.3)
+   ├── UAP-AC-LR  (192.168.1.4) ── currently offline
+   └── the-ark    (192.168.1.201) ── Unraid, all services
+```
+
+## the-ark
+
+| Item | Value |
+| --- | --- |
+| OS | Unraid 7.4.1 (hostname `Tower`) |
+| CPU | Intel Xeon E5-2697 v4 (18c/36t) |
+| RAM | 16 GB |
+| GPU | NVIDIA RTX 3060 Ti (driver 620.x via `nvidia-driver` plugin). Shared by Plex, Scrypted, and subgen |
+| Access | Web UI `http://192.168.1.201`, SSH `ssh the-ark` (root, key auth) |
+
+### Storage
+
+| Device | Role | Size | FS |
+| --- | --- | --- | --- |
+| sdc | Parity | 4 TB | — |
+| sdb | disk1 (array data) | 4 TB | xfs |
+| nvme0n1 | `cache` pool | 1 TB | xfs |
+| sda | Unraid boot flash | 32 GB | vfat |
+
+Shares:
+
+| Share | Cache setting | Purpose |
+| --- | --- | --- |
+| `appdata` | cache only | Container config (`/mnt/user/appdata/<service>`) |
+| `system` | cache only | Docker image, libvirt |
+| `data` | cache → array (mover) | Media + downloads (TRaSH-style layout) |
+
+`/mnt/user/data` layout:
+
+```text
+data/
+├── usenet/          # SABnzbd downloads
+└── media/
+    ├── movies/      # Radarr
+    ├── tv/          # Sonarr
+    └── mediacms/    # MediaCMS uploads
+```
+
+Unraid plugins: Community Applications, Compose Manager, Fix Common Problems, Nvidia Driver. No VMs.
+
+## Deployment (Komodo)
+
+Komodo (v2.3.4) runs on the-ark and is the only way stacks get deployed.
+
+- **Komodo UI / API:** <http://192.168.1.201:9120>
+- Komodo itself (core + periphery + mongo) is **not** in this repo. Its compose file is at `/mnt/user/appdata/komodo/mongo.compose.yaml` with secrets in `compose.env` alongside it.
+- One Komodo server (`Local`) and two Stacks: `the-ark` and `mediacms`. Each tracks `sufyan-motala/homelab@main` over HTTPS (GitHub account token stored in Komodo), with run directory `stacks/<stack>` and env file `.env`.
+- Secrets are set in each Stack's **Environment** in Komodo. Komodo writes them to `.env` at deploy time. They are never committed. Each stack's `.env.example` lists the required variable names and must stay in sync with Komodo.
+
+### Pushing to `main` deploys automatically
+
+Komodo procedures `poll-the-ark-stack` and `poll-mediacms-stack` run **every minute** and execute `DeployStackIfChanged`. Within about a minute of a push, any stack whose files changed is pulled and redeployed (`docker compose up -d`). Stack webhooks are also enabled in Komodo. No manual deploy step is needed, so treat a push to `main` as a production deploy.
+
+### Other scheduled procedures
+
+| Procedure | Schedule | Notes |
+| --- | --- | --- |
+| Backup Core Database | daily 01:00 | Writes to `/etc/komodo/backups`. ⚠️ On Unraid `/etc` is RAM, so **these backups are lost on reboot** |
+| Global Auto Update | daily 03:00 | Currently does nothing for these stacks: image polling / auto-update is off. Images update only on redeploy |
+| Rotate Server Keys | — | Komodo default |
+
+Komodo's own database lives in Docker named volumes (`komodo_mongo-data`) inside the Docker image on the cache pool, so it persists across reboots.
+
+## Stacks
+
+### `the-ark` — media server + core services
+
+All on the `the-ark_homelab_net` bridge network unless noted. Common env: `PUID=99 PGID=100 UMASK=002 TZ=America/Toronto`.
+
+| Service | Port | Purpose |
+| --- | --- | --- |
+| binhex-plex | 32400 (host network) | Media server, NVIDIA transcoding |
+| seerr | 5055 | Media requests. Public at `requests.sufyan.ca` |
+| tautulli | 8181 | Plex stats |
+| sonarr | 8989 | TV |
+| radarr | 7878 | Movies |
+| bazarr | 6767 | Subtitles |
+| subgen | — (webhook 9000, internal) | Whisper AI subtitles on GPU |
+| prowlarr | 9696 | Indexer manager |
+| recyclarr | — | Syncs TRaSH quality profiles to Sonarr/Radarr (`recyclarr.yml`) |
+| sabnzbd | 8081 → 8080 | Usenet downloader (uses `/mnt/cache/data` directly) |
+| scrypted | 10443 (host network) | Camera / HomeKit bridge, GPU |
+| scrutiny | 8082 → 8080 | Disk SMART monitoring |
+| binhex-krusader | 6080 | Web file manager (`/mnt/user` → `/media`) |
+| homepage | 3000 | Dashboard. Config in `stacks/the-ark/homepage/` |
+| cloudflared | — | Cloudflare Tunnel for public hostnames |
+
+Secrets: see `stacks/the-ark/.env.example`.
+
+### `mediacms` — video hosting
+
+Joins the external `the-ark_homelab_net` network, so **the `the-ark` stack must be deployed first**.
+
+| Service | Port | Purpose |
+| --- | --- | --- |
+| mediacms | 8090 → 80 | MediaCMS. Public at `videos.sufyan.ca` |
+| mediacms-db | — | Postgres 15 (`/mnt/user/appdata/mediacms/postgres`) |
+| mediacms-redis | — | Redis |
+
+Django overrides in `stacks/mediacms/local_settings.py`. Secrets: see `stacks/mediacms/.env.example`.
+
+### `komodo` (not in repo)
+
+| Service | Port |
+| --- | --- |
+| komodo-core | 9120 |
+| komodo-periphery | 8120 (internal) |
+| komodo-mongo | 27017 (internal) |
+
+## Public exposure
+
+Nothing is port-forwarded on the UDM Pro for these services. Public access goes through the Cloudflare Tunnel, whose hostname → service routes are configured in the Cloudflare Zero Trust dashboard, not in this repo.
+
+| Hostname | Service |
+| --- | --- |
+| requests.sufyan.ca | seerr |
+| videos.sufyan.ca | mediacms |
+
+## Repo layout
+
+```text
+stacks/
+├── the-ark/
+│   ├── compose.yaml
+│   ├── .env.example
+│   ├── recyclarr.yml
+│   └── homepage/        # mounted into the homepage container
+└── mediacms/
+    ├── compose.yaml
+    ├── .env.example
+    └── local_settings.py
+.env                     # local only (gitignored): UNIFI_API_KEY, KOMODO_API_KEY, KOMODO_API_SECRET
+```
