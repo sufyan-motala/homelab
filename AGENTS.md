@@ -73,6 +73,7 @@ Do **not** run `docker compose up` by hand on the-ark. Doing so creates a second
 - GPU services use `deploy.resources.reservations.devices` with `driver: nvidia`.
 - Set `container_name` explicitly. Homepage widgets and inter-service URLs (e.g. `http://sonarr:8989`) depend on it.
 - When adding a service, also add it to `stacks/the-ark/homepage/services.yaml` and the `README.md` tables.
+- Technitium DNS settings live only in its data file. Change them by editing and re-running `stacks/the-ark/technitium/configure.sh`, not in the web UI, so the repo stays the source of truth. Use the same script for any future DNS server so all of them match.
 - Public exposure is via the Cloudflare Tunnel (routes configured in the Cloudflare dashboard), not via UDM port forwards.
 
 ## Safety rules on the-ark
