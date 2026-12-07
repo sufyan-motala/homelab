@@ -111,12 +111,13 @@ Komodo updates its server checkout with `git checkout -f main && git pull --reba
 | Backup Core Database | daily 01:00 | Writes to `/etc/komodo/backups`. ⚠️ On Unraid `/etc` is RAM, so **these backups are lost on reboot** |
 | Global Auto Update | daily 03:00 | Currently does nothing for these stacks: image polling / auto-update is off. Images update only on redeploy |
 | Rotate Server Keys | — | Komodo default |
+| docker-cleanup | Sundays 04:30 (America/Toronto) | Two sequential stages: prune unused images (`docker image prune -a`), then build cache. Deliberately no container, network, volume or system prune. Stages must stay separate: two prunes in one stage run in parallel and fail with "Resource is busy" |
 
 Komodo's own database lives in Docker named volumes (`komodo_mongo-data`) inside the Docker image on the cache pool, so it persists across reboots.
 
 ## Stacks
 
-Services are split into stacks by how often they change and what a restart breaks, so a routine edit (an *arr, Homepage) never redeploys DNS or Home Assistant. Bridge-network services share the `homelab` network, which the `network` stack creates; the other stacks join it as `external`, so **deploy `network` first** on a fresh install. Containers in different stacks reach each other by `container_name` (e.g. cloudflared → `http://seerr:5055`). Common env: `PUID=99 PGID=100 UMASK=002 TZ=America/Toronto`.
+Services are split into stacks by how often they change and what a restart breaks, so a routine edit (an *arr, Homepage) never redeploys DNS or Home Assistant. Bridge-network services share the `homelab` network, which the `network` stack creates; the other stacks join it as `external`, so **deploy `network` first** on a fresh install. Containers in different stacks reach each other by `container_name` over `homelab` (e.g. bazarr → `http://subgen:9000`). Common env: `PUID=99 PGID=100 UMASK=002 TZ=America/Toronto`.
 
 ### `network` — DNS and the tunnel
 
@@ -187,12 +188,12 @@ Django overrides in `stacks/mediacms/local_settings.py`. Secrets: see `stacks/me
 
 ## Public exposure
 
-Nothing is port-forwarded on the UDM Pro for these services. Public access goes through the Cloudflare Tunnel, whose hostname → service routes are configured in the Cloudflare Zero Trust dashboard, not in this repo.
+Nothing is port-forwarded on the UDM Pro for these services. Public access goes through the Cloudflare Tunnel, whose hostname → service routes are configured in the Cloudflare Zero Trust dashboard, not in this repo. Routes point at host ports (`http://192.168.1.201:<port>`), not container names, so they don't depend on Docker networks.
 
 | Hostname | Service |
 | --- | --- |
-| requests.sufyan.ca | seerr |
-| videos.sufyan.ca | mediacms |
+| requests.sufyan.ca | seerr (`:5055`, behind Cloudflare Access) |
+| videos.sufyan.ca | mediacms (`:8090`) |
 
 ## Repo layout
 

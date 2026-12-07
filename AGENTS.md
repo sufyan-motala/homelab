@@ -94,5 +94,5 @@ Never touch:
 
 - `/boot` (Unraid flash, OS config). Reading is fine.
 - `/mnt/disk*`, `/mnt/cache` directly, the array, parity, or the mover. Use `/mnt/user/...` paths.
-- Array start/stop, disk formatting, `mdcmd`, or `docker system prune` / volume removal.
+- Array start/stop, disk formatting, `mdcmd`, or `docker system prune` / volume removal. Image cleanup is already automated by the Komodo `docker-cleanup` procedure (see `README.md`).
 - Komodo's own stack (`/mnt/user/appdata/komodo`) or the `mongo` container.
