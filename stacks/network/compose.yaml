@@ -1,0 +1,29 @@
+# Network stack: DNS and the Cloudflare Tunnel. Owns the shared `homelab` network.
+# Technitium is the only DNS server for the whole LAN: every redeploy of this stack takes DNS down briefly.
+
+networks:
+  homelab_net:
+    name: homelab # shared bridge; other stacks join it as external
+    driver: bridge
+
+services:
+  technitium:
+    image: technitium/dns-server:latest
+    container_name: technitium
+    hostname: the-ark
+    restart: always
+    network_mode: host # DNS on 192.168.1.201:53, web UI on :5380; host mode keeps real client IPs in query logs
+    environment:
+      TZ: America/Toronto
+      DNS_SERVER_DOMAIN: the-ark
+      DNS_SERVER_ADMIN_PASSWORD: ${TECHNITIUM_ADMIN_PASSWORD} # only applied on first start
+    volumes:
+      - /mnt/user/appdata/technitium:/etc/dns
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    restart: always
+    networks:
+      - homelab_net
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}

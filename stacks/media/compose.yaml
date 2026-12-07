@@ -1,0 +1,170 @@
+# Media stack: Plex, the *arrs, downloads, requests.
+
+x-common-env: &common-env
+  PUID: 99
+  PGID: 100
+  UMASK: "002"
+  TZ: America/Toronto
+
+networks:
+  homelab_net:
+    name: homelab # created by the network stack, so deploy that first
+    external: true
+
+services:
+  binhex-plex:
+    image: binhex/arch-plex:latest
+    container_name: binhex-plex
+    restart: always
+    network_mode: host
+    environment:
+      PUID: 99
+      PGID: 100
+      UMASK: "000"
+      TZ: America/Toronto
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: all
+    volumes:
+      - /mnt/user/appdata/binhex-plex:/config
+      - /mnt/user/data/media:/data/media
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  sonarr:
+    image: ghcr.io/hotio/sonarr:latest
+    container_name: sonarr
+    restart: always
+    networks:
+      - homelab_net
+    ports:
+      - "8989:8989"
+    environment:
+      <<: *common-env
+    volumes:
+      - /mnt/user/appdata/sonarr:/config
+      - /mnt/user/data:/data
+
+  radarr:
+    image: ghcr.io/hotio/radarr:latest
+    container_name: radarr
+    restart: always
+    networks:
+      - homelab_net
+    ports:
+      - "7878:7878"
+    environment:
+      <<: *common-env
+    volumes:
+      - /mnt/user/appdata/radarr:/config
+      - /mnt/user/data:/data
+
+  bazarr:
+    image: ghcr.io/hotio/bazarr:latest
+    container_name: bazarr
+    restart: always
+    networks:
+      - homelab_net
+    ports:
+      - "6767:6767"
+    environment:
+      <<: *common-env
+    volumes:
+      - /mnt/user/appdata/bazarr:/config
+      - /mnt/user/data:/data
+
+  subgen:
+    image: mccloud/subgen:latest
+    container_name: subgen
+    restart: always
+    networks:
+      - homelab_net
+    environment:
+      TZ: America/Toronto
+      WHISPER_MODEL: medium
+      TRANSCRIBE_DEVICE: cuda
+      CLEAR_VRAM_ON_COMPLETE: "True"
+      WEBHOOKPORT: "9000"
+      PROCADDEDMEDIA: "False"
+    volumes:
+      - /mnt/user/appdata/subgen:/subgen/models
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  prowlarr:
+    image: ghcr.io/hotio/prowlarr:latest
+    container_name: prowlarr
+    restart: always
+    networks:
+      - homelab_net
+    ports:
+      - "9696:9696"
+    environment:
+      <<: *common-env
+    volumes:
+      - /mnt/user/appdata/prowlarr:/config
+
+  recyclarr:
+    image: ghcr.io/recyclarr/recyclarr:9
+    container_name: recyclarr
+    restart: always
+    user: 99:100
+    networks:
+      - homelab_net
+    environment:
+      TZ: America/Toronto
+      RECYCLARR_API_KEY: ${RECYCLARR_API_KEY}
+      SONARR_API_KEY: ${SONARR_API_KEY}
+      RADARR_API_KEY: ${RADARR_API_KEY}
+    volumes:
+      - /mnt/user/appdata/recyclarr:/config
+      - ./recyclarr.yml:/config/recyclarr.yml:ro
+
+  sabnzbd:
+    image: ghcr.io/hotio/sabnzbd:latest
+    container_name: sabnzbd
+    restart: always
+    networks:
+      - homelab_net
+    ports:
+      - "8081:8080"
+    environment:
+      <<: *common-env
+    volumes:
+      - /mnt/user/appdata/sabnzbd:/config
+      - /mnt/user/data:/data
+
+  seerr:
+    image: ghcr.io/hotio/seerr:latest
+    container_name: seerr
+    restart: always
+    networks:
+      - homelab_net
+    ports:
+      - "5055:5055"
+    environment:
+      <<: *common-env
+    volumes:
+      - /mnt/user/appdata/seerr:/config
+
+  tautulli:
+    image: lscr.io/linuxserver/tautulli:latest
+    container_name: tautulli
+    restart: always
+    networks:
+      - homelab_net
+    ports:
+      - "8181:8181"
+    environment:
+      <<: *common-env
+    volumes:
+      - /mnt/user/appdata/tautulli:/config

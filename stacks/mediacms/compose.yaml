@@ -61,5 +61,5 @@ services:
 
 networks:
   homelab_net:
-    name: the-ark_homelab_net
+    name: homelab # created by the network stack, so deploy that first
     external: true

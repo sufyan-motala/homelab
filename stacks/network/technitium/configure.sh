@@ -3,7 +3,7 @@
 # Technitium stores settings in its own data file (no declarative config), so this script
 # is the source of truth. Run it after a fresh install, or against a new DNS server to make it identical.
 #
-# Usage: stacks/the-ark/technitium/configure.sh [host]   (default host: 192.168.1.201)
+# Usage: stacks/network/technitium/configure.sh [host]   (default host: 192.168.1.201)
 # Needs TECHNITIUM_ADMIN_PASSWORD in the repo-root .env.
 #
 # Goal: lowest latency, no ad blocking.

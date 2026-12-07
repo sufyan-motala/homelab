@@ -26,7 +26,7 @@ UDM Pro (192.168.1.1) ── gateway, UniFi Network 11.1
 | Component | Setting |
 | --- | --- |
 | Clients | Get **`192.168.1.201` (Technitium on the-ark) as their only DNS server** via UDM DHCP |
-| Technitium | Forwards to `1.1.1.1` / `8.8.8.8` (unfiltered). Tuning in `stacks/the-ark/technitium/configure.sh` |
+| Technitium | Forwards to `1.1.1.1` / `8.8.8.8` (unfiltered). Tuning in `stacks/network/technitium/configure.sh` |
 | UDM Pro | Upstream (WAN) DNS `1.1.1.1` / `8.8.8.8`. Only used by the UDM itself |
 | the-ark host | Uses `192.168.1.1` (static, in Unraid network settings). Keep it that way, so the-ark can resolve while Docker is down |
 | IPv6 | Disabled on the Default network, so clients can't bypass Technitium via the UDM's IPv6 DNS |
@@ -79,12 +79,12 @@ Komodo (v2.3.4) runs on the-ark and is the only way stacks get deployed.
 
 - **Komodo UI / API:** <http://192.168.1.201:9120>
 - Komodo itself (core + periphery + mongo) is **not** in this repo. Its compose file is at `/mnt/user/appdata/komodo/mongo.compose.yaml` with secrets in `compose.env` alongside it.
-- One Komodo server (`Local`) and two Stacks: `the-ark` and `mediacms`. Each tracks `sufyan-motala/homelab@main` over HTTPS (GitHub account token stored in Komodo), with run directory `stacks/<stack>` and env file `.env`.
-- Secrets are set in each Stack's **Environment** in Komodo. Komodo writes them to `.env` at deploy time. They are never committed. Each stack's `.env.example` lists the required variable names (and where each value comes from) and must stay in sync with Komodo. `scripts/sync-env.sh` copies the-ark's values to the local `.env` used for managing the lab.
+- One Komodo server (`Local`) and five Stacks: `network`, `media`, `home`, `ops` and `mediacms` (see [Stacks](#stacks)). Each tracks `sufyan-motala/homelab@main` over HTTPS (GitHub account token stored in Komodo), with run directory `stacks/<stack>` and env file `.env`.
+- Secrets are set in each Stack's **Environment** in Komodo. Komodo writes them to `.env` at deploy time. They are never committed. Each stack's `.env.example` lists the required variable names (and where each value comes from) and must stay in sync with Komodo. A key used by two stacks (`SONARR_API_KEY`, `RADARR_API_KEY` in `media` and `ops`) is set in both with the same value. `scripts/sync-env.sh` merges every stack's values into the local `.env` used for managing the lab (and refuses if a shared key differs).
 
 ### Pushing to `main` deploys automatically
 
-Komodo procedures `poll-the-ark-stack` and `poll-mediacms-stack` run **every minute** and execute `DeployStackIfChanged`. Stack webhooks are also enabled in Komodo. No manual deploy step is needed, so treat a push to `main` as a production deploy. What happens depends on which files changed:
+Komodo procedures `poll-<stack>-stack` (one per stack) run **every minute** and execute `DeployStackIfChanged`. Stack webhooks are also enabled in Komodo. No manual deploy step is needed, so treat a push to `main` as a production deploy. What happens depends on which files changed:
 
 | Change | Result |
 | --- | --- |
@@ -96,8 +96,8 @@ Komodo `config_files` (set in each Stack's config in Komodo, not in this repo):
 
 | Stack | File | Restarts |
 | --- | --- | --- |
-| the-ark | `homepage/bookmarks.yaml`, `docker.yaml`, `services.yaml`, `settings.yaml`, `widgets.yaml` | homepage |
-| the-ark | `recyclarr.yml` | recyclarr |
+| ops | `homepage/bookmarks.yaml`, `docker.yaml`, `services.yaml`, `settings.yaml`, `widgets.yaml` | homepage |
+| media | `recyclarr.yml` | recyclarr |
 | mediacms | `local_settings.py` | mediacms |
 
 A file mounted into a container must be added to this list, or changes to it won't deploy. A manual deploy also works: **Deploy** in the Komodo UI, or the `DeployStack` API call.
@@ -116,9 +116,20 @@ Komodo's own database lives in Docker named volumes (`komodo_mongo-data`) inside
 
 ## Stacks
 
-### `the-ark` — media server + core services
+Services are split into stacks by how often they change and what a restart breaks, so a routine edit (an *arr, Homepage) never redeploys DNS or Home Assistant. Bridge-network services share the `homelab` network, which the `network` stack creates; the other stacks join it as `external`, so **deploy `network` first** on a fresh install. Containers in different stacks reach each other by `container_name` (e.g. cloudflared → `http://seerr:5055`). Common env: `PUID=99 PGID=100 UMASK=002 TZ=America/Toronto`.
 
-All on the `the-ark_homelab_net` bridge network unless noted. Common env: `PUID=99 PGID=100 UMASK=002 TZ=America/Toronto`.
+### `network` — DNS and the tunnel
+
+⚠️ Redeploying this stack takes **DNS down for the whole network** for a few seconds. Change it rarely.
+
+| Service | Port | Purpose |
+| --- | --- | --- |
+| technitium | 53 tcp/udp, 5380 UI (host network) | Technitium DNS, tuned for latency: forwards over UDP to Cloudflare + Google (all four raced on every miss), big cache (min TTL 300s) with prefetch, instant serve-stale (expired entries answered from cache, refreshed in background), no blocking, no local DNSSEC. Settings are applied by `stacks/network/technitium/configure.sh`. **The network's only DNS server** (see [DNS](#dns)) |
+| cloudflared | — | Cloudflare Tunnel for public hostnames |
+
+Secrets: see `stacks/network/.env.example`.
+
+### `media` — Plex, the *arrs, downloads
 
 | Service | Port | Purpose |
 | --- | --- | --- |
@@ -132,19 +143,31 @@ All on the `the-ark_homelab_net` bridge network unless noted. Common env: `PUID=
 | prowlarr | 9696 | Indexer manager |
 | recyclarr | — | Syncs TRaSH quality profiles to Sonarr/Radarr (`recyclarr.yml`) |
 | sabnzbd | 8081 → 8080 | Usenet downloader. Mounts `/mnt/user/data` like the *arrs (a direct `/mnt/cache/data` mount broke when the mover deleted that folder) |
-| scrypted | 10443 (host network) | Camera / HomeKit bridge, GPU |
-| technitium | 53 tcp/udp, 5380 UI (host network) | Technitium DNS, tuned for latency: forwards over UDP to Cloudflare + Google (all four raced on every miss), big cache (min TTL 300s) with prefetch, instant serve-stale (expired entries answered from cache, refreshed in background), no blocking, no local DNSSEC. Settings are applied by `stacks/the-ark/technitium/configure.sh`. **The network's only DNS server** (see [DNS](#dns)) |
+
+Secrets: see `stacks/media/.env.example`.
+
+### `home` — home automation and cameras
+
+| Service | Port | Purpose |
+| --- | --- | --- |
 | homeassistant | 8123 (host network) | Home Assistant (container install, LAN only). Config in `/mnt/user/appdata/homeassistant` and managed in the HA UI, not in this repo |
+| scrypted | 10443 (host network) | Camera / HomeKit bridge, GPU |
+
+No secrets.
+
+### `ops` — dashboard and admin tools
+
+| Service | Port | Purpose |
+| --- | --- | --- |
+| homepage | 3000 | Dashboard. Config in `stacks/ops/homepage/`. Includes Plex, Tautulli, Home Assistant, Technitium, Unraid, UniFi and Komodo widgets. No bookmarks or search |
 | scrutiny | 8082 → 8080 | Disk SMART monitoring |
 | binhex-krusader | 6080 | Web file manager (`/mnt/user` → `/media`) |
-| homepage | 3000 | Dashboard. Config in `stacks/the-ark/homepage/`. Includes Plex, Tautulli, Home Assistant, Technitium, Unraid, UniFi and Komodo widgets. No bookmarks or search |
-| cloudflared | — | Cloudflare Tunnel for public hostnames |
 
-Secrets: see `stacks/the-ark/.env.example`.
+Secrets (mostly Homepage widget keys): see `stacks/ops/.env.example`.
 
 ### `mediacms` — video hosting
 
-Joins the external `the-ark_homelab_net` network, so **the `the-ark` stack must be deployed first**.
+Joins the external `homelab` network, so **the `network` stack must be deployed first**.
 
 | Service | Port | Purpose |
 | --- | --- | --- |
@@ -175,11 +198,12 @@ Nothing is port-forwarded on the UDM Pro for these services. Public access goes 
 
 ```text
 stacks/
-├── the-ark/
-│   ├── compose.yaml
-│   ├── .env.example
-│   ├── recyclarr.yml
-│   ├── technitium/      # configure.sh: applies DNS settings via API
+├── network/             # technitium, cloudflared; creates the `homelab` network
+│   └── technitium/      # configure.sh: applies DNS settings via API
+├── media/               # plex, *arrs, sabnzbd, seerr, tautulli
+│   └── recyclarr.yml
+├── home/                # homeassistant, scrypted
+├── ops/                 # homepage, scrutiny, krusader
 │   └── homepage/        # mounted into the homepage container
 └── mediacms/
     ├── compose.yaml

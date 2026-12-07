@@ -1,0 +1,32 @@
+# Home stack: home automation and cameras.
+
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: homeassistant
+    restart: always
+    network_mode: host # needed for LAN device discovery (mDNS/SSDP, HomeKit, ESPHome)
+    environment:
+      TZ: America/Toronto
+    volumes:
+      - /mnt/user/appdata/homeassistant:/config
+      - /etc/localtime:/etc/localtime:ro
+
+  scrypted:
+    image: ghcr.io/koush/scrypted:latest
+    container_name: scrypted
+    restart: always
+    network_mode: host
+    environment:
+      TZ: America/Toronto
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: all
+    volumes:
+      - /mnt/user/appdata/scrypted:/server/volume
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

@@ -1,0 +1,70 @@
+# Ops stack: dashboard and admin tools.
+
+networks:
+  homelab_net:
+    name: homelab # created by the network stack, so deploy that first
+    external: true
+
+services:
+  homepage:
+    image: ghcr.io/gethomepage/homepage:latest
+    container_name: homepage
+    restart: always
+    networks:
+      - homelab_net
+    ports:
+      - "3000:3000"
+    environment:
+      TZ: America/Toronto
+      HOMEPAGE_ALLOWED_HOSTS: 192.168.1.201:3000 # Add your domain here if exposing via Cloudflare, e.g. dash.sufyan.ca
+      HOMEPAGE_VAR_SONARR_KEY: ${SONARR_API_KEY}
+      HOMEPAGE_VAR_RADARR_KEY: ${RADARR_API_KEY}
+      HOMEPAGE_VAR_BAZARR_KEY: ${BAZARR_API_KEY}
+      HOMEPAGE_VAR_PROWLARR_KEY: ${PROWLARR_API_KEY}
+      HOMEPAGE_VAR_SABNZBD_KEY: ${SABNZBD_API_KEY}
+      HOMEPAGE_VAR_SEERR_KEY: ${SEERR_API_KEY}
+      HOMEPAGE_VAR_TAUTULLI_KEY: ${TAUTULLI_API_KEY}
+      HOMEPAGE_VAR_PLEX_KEY: ${PLEX_TOKEN}
+      HOMEPAGE_VAR_HASS_KEY: ${HASS_TOKEN}
+      HOMEPAGE_VAR_TECHNITIUM_KEY: ${TECHNITIUM_TOKEN}
+      HOMEPAGE_VAR_UNRAID_KEY: ${UNRAID_API_KEY}
+      HOMEPAGE_VAR_UNIFI_KEY: ${UNIFI_API_KEY}
+      HOMEPAGE_VAR_KOMODO_KEY: ${KOMODO_API_KEY}
+      HOMEPAGE_VAR_KOMODO_SECRET: ${KOMODO_API_SECRET}
+    volumes:
+      - ./homepage:/app/config
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  scrutiny:
+    image: ghcr.io/analogj/scrutiny:master-omnibus
+    container_name: scrutiny
+    restart: always
+    privileged: true
+    networks:
+      - homelab_net
+    ports:
+      - "8082:8080"
+    environment:
+      TZ: America/Toronto
+    volumes:
+      - /mnt/user/appdata/scrutiny:/opt/scrutiny/config
+      - /run/udev:/run/udev:ro
+      - /dev/disk:/dev/disk:ro
+
+  binhex-krusader:
+    image: binhex/arch-krusader:latest
+    container_name: binhex-krusader
+    restart: always
+    networks:
+      - homelab_net
+    ports:
+      - "6080:6080"
+    environment:
+      PUID: 99
+      PGID: 100
+      UMASK: "000"
+      TZ: America/Toronto
+      VNC_PASSWORD: ${KRUSADER_VNC_PASSWORD}
+    volumes:
+      - /mnt/user/appdata/binhex-krusader:/config
+      - /mnt/user:/media
