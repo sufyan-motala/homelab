@@ -209,9 +209,10 @@ Django overrides in `stacks/mediacms/local_settings.py`.
 - State and config in `/mnt/user/appdata/hermes` (`config.yaml`, `.env`, `SOUL.md`, memories, skills, sessions). Hermes owns these files and migrates them on upgrade, so they are not in this repo. Change settings with `docker exec hermes hermes config set <key> <value>`.
 - Settings applied there: `model.provider openrouter` + `model.default`, `webapp.enabled/host 0.0.0.0/port 9120`, and `terminal.env_passthrough` listing the homelab API keys below.
 - Its tools run inside its own container (no Docker socket, no `/mnt/user` mount). It can call the media APIs with full-access keys (Sonarr, Radarr, Prowlarr, Bazarr, SABnzbd, Seerr, Tautulli, Plex) and Unraid (Viewer). No Home Assistant, Komodo or UniFi keys.
+- ⚠️ `GITHUB_TOKEN` lets Hermes push to this repo's `main`, which Komodo deploys automatically. So Hermes (or anyone who reaches it through Telegram or the webapp) can deploy any container, which amounts to root on the-ark, and can take DNS down. Chosen deliberately; to undo it, scope the token to `jarvis-vault` only.
 - Never run two Hermes containers on the same data directory.
 - Honcho has no host ports and auth is off. It is reachable only from the `homelab` network (`http://honcho-api:8000`). Its LLM (`openai/gpt-5.4-mini`) and embedding (`openai/text-embedding-3-small`) calls use `OPENROUTER_API_KEY`. Hermes points at it via `/mnt/user/appdata/hermes/honcho.json` (`baseUrl`). `pg15` is pinned: a major upgrade needs a dump/restore.
-- Hermes's reference library (Obsidian vault) is at `/mnt/user/appdata/hermes/vault`, pushed to the private `sufyan-motala/jarvis-vault` repo.
+- Hermes's reference library (Obsidian vault) is at `/mnt/user/appdata/hermes/vault`, pushed to the `sufyan-motala/jarvis-vault` repo (keep it private).
 
 ### `komodo` (not in repo)
 
