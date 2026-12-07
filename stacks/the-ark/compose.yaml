@@ -141,7 +141,7 @@ services:
       <<: *common-env
     volumes:
       - /mnt/user/appdata/sabnzbd:/config
-      - /mnt/cache/data:/data
+      - /mnt/user/data:/data
 
   binhex-plex:
     image: binhex/arch-plex:latest

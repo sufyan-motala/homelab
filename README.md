@@ -131,7 +131,7 @@ All on the `the-ark_homelab_net` bridge network unless noted. Common env: `PUID=
 | subgen | — (webhook 9000, internal) | Whisper AI subtitles on GPU |
 | prowlarr | 9696 | Indexer manager |
 | recyclarr | — | Syncs TRaSH quality profiles to Sonarr/Radarr (`recyclarr.yml`) |
-| sabnzbd | 8081 → 8080 | Usenet downloader (uses `/mnt/cache/data` directly) |
+| sabnzbd | 8081 → 8080 | Usenet downloader. Mounts `/mnt/user/data` like the *arrs (a direct `/mnt/cache/data` mount broke when the mover deleted that folder) |
 | scrypted | 10443 (host network) | Camera / HomeKit bridge, GPU |
 | technitium | 53 tcp/udp, 5380 UI (host network) | Technitium DNS, tuned for latency: forwards over UDP to Cloudflare + Google concurrently, big cache with prefetch, instant serve-stale (expired entries answered from cache, refreshed in background), no blocking, no local DNSSEC. Settings are applied by `stacks/the-ark/technitium/configure.sh`. **The network's only DNS server** (see [DNS](#dns)) |
 | homeassistant | 8123 (host network) | Home Assistant (container install, LAN only). Config in `/mnt/user/appdata/homeassistant` and managed in the HA UI, not in this repo |
