@@ -126,6 +126,12 @@
           url: http://192.168.1.201:8123
           key: "{{HOMEPAGE_VAR_HASS_KEY}}"
 
+    - Hermes Agent:
+        icon: mdi-robot-outline
+        href: http://192.168.1.201:9121
+        server: unraid
+        container: hermes
+
     - Krusader:
         icon: krusader.png
         href: http://192.168.1.201:6080/vnc.html

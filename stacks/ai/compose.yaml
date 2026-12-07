@@ -1,0 +1,47 @@
+# AI stack: Hermes Agent (Nous Research). Kept apart so frequent tinkering never restarts media, DNS or HA.
+# Hermes owns its own config: /mnt/user/appdata/hermes/config.yaml (model, webapp, env passthrough) is
+# changed with `docker exec hermes hermes config set ...`, not in this repo. Secrets come from Komodo.
+
+networks:
+  homelab_net:
+    name: homelab # created by the network stack, so deploy that first
+    external: true
+
+services:
+  hermes:
+    image: nousresearch/hermes-agent:latest
+    container_name: hermes
+    restart: always
+    command: gateway run # messaging gateway (Telegram) + webapp
+    shm_size: 1g # browser tools need it
+    networks:
+      - homelab_net
+    ports:
+      - "9121:9120" # webapp (host 9120 is Komodo)
+    environment:
+      TZ: America/Toronto
+      PUID: 99
+      PGID: 100
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      TELEGRAM_ALLOWED_USERS: ${TELEGRAM_ALLOWED_USERS} # Telegram user IDs; everyone else is refused
+      HERMES_DASHBOARD_BASIC_AUTH_USERNAME: admin
+      HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: ${HERMES_WEB_PASSWORD}
+      HERMES_DASHBOARD_BASIC_AUTH_SECRET: ${HERMES_WEB_SECRET} # keeps webapp logins valid across restarts
+      # Homelab API keys for the agent's tools (forwarded via terminal.env_passthrough in config.yaml).
+      # Services are reachable by container name, e.g. http://sonarr:8989; Plex/Unraid via 192.168.1.201.
+      SONARR_API_KEY: ${SONARR_API_KEY}
+      RADARR_API_KEY: ${RADARR_API_KEY}
+      PROWLARR_API_KEY: ${PROWLARR_API_KEY}
+      BAZARR_API_KEY: ${BAZARR_API_KEY}
+      SABNZBD_API_KEY: ${SABNZBD_API_KEY}
+      SEERR_API_KEY: ${SEERR_API_KEY}
+      TAUTULLI_API_KEY: ${TAUTULLI_API_KEY}
+      PLEX_TOKEN: ${PLEX_TOKEN}
+      UNRAID_API_KEY: ${UNRAID_API_KEY}
+    volumes:
+      - /mnt/user/appdata/hermes:/opt/data
+    deploy:
+      resources:
+        limits:
+          memory: 4G

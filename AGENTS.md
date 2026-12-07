@@ -62,7 +62,7 @@ Never run `docker compose up` by hand on the-ark (it creates a second compose pr
 
 ## Conventions
 
-- Stacks are grouped by how often they change and what a restart breaks: `network` (DNS, tunnel), `media`, `home`, `ops`, `mediacms`. Keep frequently changed services out of `network`. A new stack needs a Komodo Stack (same repo and git account, run directory `stacks/<name>`, env file `.env`), its `config_files`, and a `poll-<name>-stack` procedure (`DeployStackIfChanged`, every minute).
+- Stacks are grouped by how often they change and what a restart breaks: `network` (DNS, tunnel), `media`, `home`, `ops`, `mediacms`, `ai`. Keep frequently changed services out of `network`. A new stack needs a Komodo Stack (same repo and git account, run directory `stacks/<name>`, env file `.env`), its `config_files`, and a `poll-<name>-stack` procedure (`DeployStackIfChanged`, every minute).
 - Shared network `homelab`, created by `network`; other stacks join it with `name: homelab`, `external: true`. Set `container_name` explicitly: Homepage widgets and inter-service URLs (e.g. `http://sonarr:8989`) depend on it.
 - Config: `/mnt/user/appdata/<service>:/config`. Media and downloads: `/mnt/user/data` (single mount, for hardlinks).
 - `PUID=99`, `PGID=100`, `TZ=America/Toronto` (the `x-common-env` anchor in `media`). GPU: `deploy.resources.reservations.devices` with `driver: nvidia`.

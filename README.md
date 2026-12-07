@@ -78,7 +78,7 @@ Unraid plugins: Community Applications, Compose Manager, Fix Common Problems, Nv
 Komodo (v2.3.4, <http://192.168.1.201:9120>) runs on the-ark and is the only way stacks get deployed.
 
 - Komodo itself (core + periphery + mongo) is **not** in this repo. Its compose file is at `/mnt/user/appdata/komodo/mongo.compose.yaml` with secrets in `compose.env` alongside it.
-- One Komodo server (`Local`) and five Stacks: `network`, `media`, `home`, `ops`, `mediacms` (see [Stacks](#stacks)). Each tracks `sufyan-motala/homelab@main` over HTTPS (GitHub account token stored in Komodo), with run directory `stacks/<stack>` and env file `.env`. Secrets: see [Secrets](#secrets).
+- One Komodo server (`Local`) and six Stacks: `network`, `media`, `home`, `ops`, `mediacms`, `ai` (see [Stacks](#stacks)). Each tracks `sufyan-motala/homelab@main` over HTTPS (GitHub account token stored in Komodo), with run directory `stacks/<stack>` and env file `.env`. Secrets: see [Secrets](#secrets).
 - Users: `admin` (owner) and `ai_agent`, an **admin** service user whose API key is used by AI agents, Homepage's Komodo widget and `sync-env.sh`.
 
 ### Pushing to `main` deploys automatically
@@ -122,20 +122,24 @@ Real values live only in each Komodo Stack's **Environment**. Komodo writes them
 | --- | --- | --- |
 | `TECHNITIUM_ADMIN_PASSWORD` | network | Technitium admin password (applied on first start only; `configure.sh` logs in with it) |
 | `CLOUDFLARE_TUNNEL_TOKEN` | network | Cloudflare Zero Trust → Networks → Tunnels → the tunnel → token |
-| `SONARR_API_KEY`, `RADARR_API_KEY` | media, ops | Sonarr / Radarr → Settings → General → API Key (recyclarr reads them via `!env_var` in `recyclarr.yml`) |
+| `SONARR_API_KEY`, `RADARR_API_KEY` | media, ops, ai | Sonarr / Radarr → Settings → General → API Key (recyclarr reads them via `!env_var` in `recyclarr.yml`) |
 | `RECYCLARR_API_KEY` | media | Recyclarr's own key for its built-in API (port 7982 inside the container). Not a Sonarr/Radarr key |
-| `PROWLARR_API_KEY`, `BAZARR_API_KEY` | ops | Settings → General → API Key |
-| `SABNZBD_API_KEY` | ops | SABnzbd → Config → General → API Key |
-| `TAUTULLI_API_KEY` | ops | Tautulli → Settings → Web Interface → API Key |
-| `SEERR_API_KEY` | ops | Seerr → Settings → General → API Key |
-| `PLEX_TOKEN` | ops | `PlexOnlineToken` in `/mnt/user/appdata/binhex-plex/Plex Media Server/Preferences.xml` |
+| `PROWLARR_API_KEY`, `BAZARR_API_KEY` | ops, ai | Settings → General → API Key |
+| `SABNZBD_API_KEY` | ops, ai | SABnzbd → Config → General → API Key |
+| `TAUTULLI_API_KEY` | ops, ai | Tautulli → Settings → Web Interface → API Key |
+| `SEERR_API_KEY` | ops, ai | Seerr → Settings → General → API Key |
+| `PLEX_TOKEN` | ops, ai | `PlexOnlineToken` in `/mnt/user/appdata/binhex-plex/Plex Media Server/Preferences.xml` |
 | `HASS_TOKEN` | ops | Home Assistant → Profile → Security → Long-lived access tokens |
 | `TECHNITIUM_TOKEN` | ops | Technitium → Administration → Sessions → Create Token (named `homepage`) |
-| `UNRAID_API_KEY` | ops | Unraid → Settings → Management Access → API Keys (Viewer role) |
+| `UNRAID_API_KEY` | ops, ai | Unraid → Settings → Management Access → API Keys (Viewer role) |
 | `UNIFI_API_KEY` | ops | UniFi Network → Settings → Control Plane → Integrations |
 | `KOMODO_API_KEY`, `KOMODO_API_SECRET` | ops | Komodo → Settings → Users → `ai_agent` → New API Key |
 | `KRUSADER_VNC_PASSWORD` | ops | Chosen freely (Krusader web VNC) |
 | `MEDIACMS_DB_PASSWORD`, `MEDIACMS_ADMIN_PASSWORD` | mediacms | Chosen freely (Postgres password, MediaCMS `admin` login) |
+| `OPENROUTER_API_KEY` | ai | OpenRouter → Keys (set a credit limit on it) |
+| `TELEGRAM_BOT_TOKEN` | ai | Telegram → @BotFather → `/newbot` |
+| `TELEGRAM_ALLOWED_USERS` | ai | Your Telegram user ID(s), comma-separated (e.g. from @userinfobot). Not secret, but kept out of this public repo |
+| `HERMES_WEB_PASSWORD`, `HERMES_WEB_SECRET` | ai | Chosen freely (Hermes webapp `admin` login); secret = `openssl rand -base64 32` |
 
 ## Stacks
 
@@ -190,6 +194,17 @@ Grouped by how often they change and what a restart breaks, so routine edits nev
 
 Django overrides in `stacks/mediacms/local_settings.py`.
 
+### `ai` — AI agent
+
+| Service | Port | Purpose |
+| --- | --- | --- |
+| hermes | 9121 → 9120 (webapp) | [Hermes Agent](https://hermesagent.com) (Nous Research). LLM via OpenRouter; chat in the webapp (LAN, basic auth `admin`) or Telegram (allowlisted users only) |
+
+- State and config in `/mnt/user/appdata/hermes` (`config.yaml`, `.env`, `SOUL.md`, memories, skills, sessions). Hermes owns these files and migrates them on upgrade, so they are not in this repo. Change settings with `docker exec hermes hermes config set <key> <value>`.
+- Settings applied there: `model.provider openrouter` + `model.default`, `webapp.enabled/host 0.0.0.0/port 9120`, and `terminal.env_passthrough` listing the homelab API keys below.
+- Its tools run inside its own container (no Docker socket, no `/mnt/user` mount). It can call the media APIs with full-access keys (Sonarr, Radarr, Prowlarr, Bazarr, SABnzbd, Seerr, Tautulli, Plex) and Unraid (Viewer). No Home Assistant, Komodo or UniFi keys.
+- Never run two Hermes containers on the same data directory.
+
 ### `komodo` (not in repo)
 
 | Service | Port |
@@ -218,8 +233,9 @@ stacks/                  # one dir per Komodo stack, each with compose.yaml
 ├── home/                # homeassistant, scrypted
 ├── ops/                 # homepage, scrutiny, krusader
 │   └── homepage/        # mounted into the homepage container
-└── mediacms/
-    └── local_settings.py
+├── mediacms/
+│   └── local_settings.py
+└── ai/                  # hermes (Hermes Agent)
 scripts/
 └── sync-env.sh          # rebuilds local .env from Komodo
 .env.example             # template for .env (just the Komodo key; sync-env.sh fills the rest)
