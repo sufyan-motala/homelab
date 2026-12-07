@@ -26,7 +26,7 @@ UDM Pro (192.168.1.1) ── gateway, UniFi Network 11.1
 | Component | Setting |
 | --- | --- |
 | Clients | Get **`192.168.1.201` (Technitium on the-ark) as their only DNS server** via UDM DHCP |
-| Technitium | Forwards to `1.1.1.1` / `8.8.8.8` (unfiltered). Tuning in `stacks/network/technitium/configure.sh` |
+| Technitium | Forwards over UDP to Cloudflare + Google (all four addresses raced on every miss), big cache (min TTL 300s) with prefetch and instant serve-stale, no blocking, no local DNSSEC. All settings in `stacks/network/technitium/configure.sh` |
 | UDM Pro | Upstream (WAN) DNS `1.1.1.1` / `8.8.8.8`. Only used by the UDM itself |
 | the-ark host | Uses `192.168.1.1` (static, in Unraid network settings). Keep it that way, so the-ark can resolve while Docker is down |
 | IPv6 | Disabled on the Default network, so clients can't bypass Technitium via the UDM's IPv6 DNS |
@@ -75,22 +75,21 @@ Unraid plugins: Community Applications, Compose Manager, Fix Common Problems, Nv
 
 ## Deployment (Komodo)
 
-Komodo (v2.3.4) runs on the-ark and is the only way stacks get deployed.
+Komodo (v2.3.4, <http://192.168.1.201:9120>) runs on the-ark and is the only way stacks get deployed.
 
-- **Komodo UI / API:** <http://192.168.1.201:9120>
 - Komodo itself (core + periphery + mongo) is **not** in this repo. Its compose file is at `/mnt/user/appdata/komodo/mongo.compose.yaml` with secrets in `compose.env` alongside it.
-- One Komodo server (`Local`) and five Stacks: `network`, `media`, `home`, `ops` and `mediacms` (see [Stacks](#stacks)). Each tracks `sufyan-motala/homelab@main` over HTTPS (GitHub account token stored in Komodo), with run directory `stacks/<stack>` and env file `.env`.
-- Secrets are set in each Stack's **Environment** in Komodo. Komodo writes them to `.env` at deploy time. They are never committed. Each stack's `.env.example` lists the required variable names (and where each value comes from) and must stay in sync with Komodo. A key used by two stacks (`SONARR_API_KEY`, `RADARR_API_KEY` in `media` and `ops`) is set in both with the same value. `scripts/sync-env.sh` merges every stack's values into the local `.env` used for managing the lab (and refuses if a shared key differs).
+- One Komodo server (`Local`) and five Stacks: `network`, `media`, `home`, `ops`, `mediacms` (see [Stacks](#stacks)). Each tracks `sufyan-motala/homelab@main` over HTTPS (GitHub account token stored in Komodo), with run directory `stacks/<stack>` and env file `.env`. Secrets: see [Secrets](#secrets).
+- Users: `admin` (owner) and `ai_agent`, an **admin** service user whose API key is used by AI agents, Homepage's Komodo widget and `sync-env.sh`.
 
 ### Pushing to `main` deploys automatically
 
-Komodo procedures `poll-<stack>-stack` (one per stack) run **every minute** and execute `DeployStackIfChanged`. Stack webhooks are also enabled in Komodo. No manual deploy step is needed, so treat a push to `main` as a production deploy. What happens depends on which files changed:
+A `poll-<stack>-stack` procedure per stack runs `DeployStackIfChanged` **every minute** (stack webhooks are also on), so a push to `main` is a production deploy:
 
 | Change | Result |
 | --- | --- |
 | `compose.yaml` | Full redeploy: `git pull`, `docker compose pull`, `up -d`. Because of the `pull`, **every `:latest` image in the stack is updated** and those containers are recreated |
 | A file in the stack's Komodo `config_files` list (below) | Only the listed service is restarted. No image pull |
-| Any other file (docs, `.env.example`, new unlisted files) | Nothing deploys |
+| Any other file (docs, new unlisted files) | Nothing deploys |
 
 Komodo `config_files` (set in each Stack's config in Komodo, not in this repo):
 
@@ -100,9 +99,7 @@ Komodo `config_files` (set in each Stack's config in Komodo, not in this repo):
 | media | `recyclarr.yml` | recyclarr |
 | mediacms | `local_settings.py` | mediacms |
 
-A file mounted into a container must be added to this list, or changes to it won't deploy. A manual deploy also works: **Deploy** in the Komodo UI, or the `DeployStack` API call.
-
-Komodo updates its server checkout with `git checkout -f main && git pull --rebase`.
+A file mounted into a container must be added to this list, or changes to it won't deploy. Manual deploy: **Deploy** in the Komodo UI, or the `DeployStack` API call. Komodo updates its checkout (`/etc/komodo/stacks/<stack>`) with `git checkout -f main && git pull --rebase`.
 
 ### Other scheduled procedures
 
@@ -111,24 +108,47 @@ Komodo updates its server checkout with `git checkout -f main && git pull --reba
 | Backup Core Database | daily 01:00 | Writes to `/etc/komodo/backups`. ⚠️ On Unraid `/etc` is RAM, so **these backups are lost on reboot** |
 | Global Auto Update | daily 03:00 | Currently does nothing for these stacks: image polling / auto-update is off. Images update only on redeploy |
 | Rotate Server Keys | — | Komodo default |
-| docker-cleanup | Sundays 04:30 (America/Toronto) | Two sequential stages: prune unused images (`docker image prune -a`), then build cache. Deliberately no container, network, volume or system prune. Stages must stay separate: two prunes in one stage run in parallel and fail with "Resource is busy" |
+| docker-cleanup | Sun 04:30 (Toronto) | Prunes unused images, then build cache, in separate stages (executions in one stage run in parallel and fail with "Resource is busy"). Never volumes, containers, networks or system |
 
 Komodo's own database lives in Docker named volumes (`komodo_mongo-data`) inside the Docker image on the cache pool, so it persists across reboots.
 
+## Secrets
+
+Real values live only in each Komodo Stack's **Environment**. Komodo writes them to that stack's `.env` at deploy time, and compose substitutes `${VAR}`. Nothing secret is committed. To add one: add it to the stack's Environment in Komodo **before** pushing the compose change that uses it, then add a row here.
+
+`scripts/sync-env.sh` merges every stack's Environment into the gitignored repo-root `.env`, used for managing the lab from a workstation. Only `KOMODO_API_KEY` / `KOMODO_API_SECRET` are entered there by hand (template: `.env.example`). A key in several stacks must have the same value in each, or the sync refuses.
+
+| Key | Stack(s) | Where the value comes from |
+| --- | --- | --- |
+| `TECHNITIUM_ADMIN_PASSWORD` | network | Technitium admin password (applied on first start only; `configure.sh` logs in with it) |
+| `CLOUDFLARE_TUNNEL_TOKEN` | network | Cloudflare Zero Trust → Networks → Tunnels → the tunnel → token |
+| `SONARR_API_KEY`, `RADARR_API_KEY` | media, ops | Sonarr / Radarr → Settings → General → API Key (recyclarr reads them via `!env_var` in `recyclarr.yml`) |
+| `RECYCLARR_API_KEY` | media | Recyclarr's own key for its built-in API (port 7982 inside the container). Not a Sonarr/Radarr key |
+| `PROWLARR_API_KEY`, `BAZARR_API_KEY` | ops | Settings → General → API Key |
+| `SABNZBD_API_KEY` | ops | SABnzbd → Config → General → API Key |
+| `TAUTULLI_API_KEY` | ops | Tautulli → Settings → Web Interface → API Key |
+| `SEERR_API_KEY` | ops | Seerr → Settings → General → API Key |
+| `PLEX_TOKEN` | ops | `PlexOnlineToken` in `/mnt/user/appdata/binhex-plex/Plex Media Server/Preferences.xml` |
+| `HASS_TOKEN` | ops | Home Assistant → Profile → Security → Long-lived access tokens |
+| `TECHNITIUM_TOKEN` | ops | Technitium → Administration → Sessions → Create Token (named `homepage`) |
+| `UNRAID_API_KEY` | ops | Unraid → Settings → Management Access → API Keys (Viewer role) |
+| `UNIFI_API_KEY` | ops | UniFi Network → Settings → Control Plane → Integrations |
+| `KOMODO_API_KEY`, `KOMODO_API_SECRET` | ops | Komodo → Settings → Users → `ai_agent` → New API Key |
+| `KRUSADER_VNC_PASSWORD` | ops | Chosen freely (Krusader web VNC) |
+| `MEDIACMS_DB_PASSWORD`, `MEDIACMS_ADMIN_PASSWORD` | mediacms | Chosen freely (Postgres password, MediaCMS `admin` login) |
+
 ## Stacks
 
-Services are split into stacks by how often they change and what a restart breaks, so a routine edit (an *arr, Homepage) never redeploys DNS or Home Assistant. Bridge-network services share the `homelab` network, which the `network` stack creates; the other stacks join it as `external`, so **deploy `network` first** on a fresh install. Containers in different stacks reach each other by `container_name` over `homelab` (e.g. bazarr → `http://subgen:9000`). Common env: `PUID=99 PGID=100 UMASK=002 TZ=America/Toronto`.
+Grouped by how often they change and what a restart breaks, so routine edits never redeploy DNS or Home Assistant. Bridge-network services share the `homelab` network, created by `network` (so **deploy `network` first** on a fresh install), and reach each other by `container_name` (e.g. `http://subgen:9000`).
 
 ### `network` — DNS and the tunnel
 
-⚠️ Redeploying this stack takes **DNS down for the whole network** for a few seconds. Change it rarely.
+⚠️ A redeploy takes **DNS down for the whole network** for a few seconds. Change it rarely.
 
 | Service | Port | Purpose |
 | --- | --- | --- |
-| technitium | 53 tcp/udp, 5380 UI (host network) | Technitium DNS, tuned for latency: forwards over UDP to Cloudflare + Google (all four raced on every miss), big cache (min TTL 300s) with prefetch, instant serve-stale (expired entries answered from cache, refreshed in background), no blocking, no local DNSSEC. Settings are applied by `stacks/network/technitium/configure.sh`. **The network's only DNS server** (see [DNS](#dns)) |
+| technitium | 53 tcp/udp, 5380 UI (host network) | **The network's only DNS server.** Setup in [DNS](#dns) |
 | cloudflared | — | Cloudflare Tunnel for public hostnames |
-
-Secrets: see `stacks/network/.env.example`.
 
 ### `media` — Plex, the *arrs, downloads
 
@@ -143,9 +163,7 @@ Secrets: see `stacks/network/.env.example`.
 | subgen | — (webhook 9000, internal) | Whisper AI subtitles on GPU |
 | prowlarr | 9696 | Indexer manager |
 | recyclarr | — | Syncs TRaSH quality profiles to Sonarr/Radarr (`recyclarr.yml`) |
-| sabnzbd | 8081 → 8080 | Usenet downloader. Mounts `/mnt/user/data` like the *arrs (a direct `/mnt/cache/data` mount broke when the mover deleted that folder) |
-
-Secrets: see `stacks/media/.env.example`.
+| sabnzbd | 8081 → 8080 | Usenet downloader. Mounts `/mnt/user/data`, never `/mnt/cache/data` (the mover deletes that folder) |
 
 ### `home` — home automation and cameras
 
@@ -153,8 +171,6 @@ Secrets: see `stacks/media/.env.example`.
 | --- | --- | --- |
 | homeassistant | 8123 (host network) | Home Assistant (container install, LAN only). Config in `/mnt/user/appdata/homeassistant` and managed in the HA UI, not in this repo |
 | scrypted | 10443 (host network) | Camera / HomeKit bridge, GPU |
-
-No secrets.
 
 ### `ops` — dashboard and admin tools
 
@@ -164,11 +180,7 @@ No secrets.
 | scrutiny | 8082 → 8080 | Disk SMART monitoring |
 | binhex-krusader | 6080 | Web file manager (`/mnt/user` → `/media`) |
 
-Secrets (mostly Homepage widget keys): see `stacks/ops/.env.example`.
-
 ### `mediacms` — video hosting
-
-Joins the external `homelab` network, so **the `network` stack must be deployed first**.
 
 | Service | Port | Purpose |
 | --- | --- | --- |
@@ -176,7 +188,7 @@ Joins the external `homelab` network, so **the `network` stack must be deployed 
 | mediacms-db | — | Postgres 15 (`/mnt/user/appdata/mediacms/postgres`) |
 | mediacms-redis | — | Redis |
 
-Django overrides in `stacks/mediacms/local_settings.py`. Secrets: see `stacks/mediacms/.env.example`.
+Django overrides in `stacks/mediacms/local_settings.py`.
 
 ### `komodo` (not in repo)
 
@@ -198,7 +210,7 @@ Nothing is port-forwarded on the UDM Pro for these services. Public access goes 
 ## Repo layout
 
 ```text
-stacks/
+stacks/                  # one dir per Komodo stack, each with compose.yaml
 ├── network/             # technitium, cloudflared; creates the `homelab` network
 │   └── technitium/      # configure.sh: applies DNS settings via API
 ├── media/               # plex, *arrs, sabnzbd, seerr, tautulli
@@ -207,8 +219,6 @@ stacks/
 ├── ops/                 # homepage, scrutiny, krusader
 │   └── homepage/        # mounted into the homepage container
 └── mediacms/
-    ├── compose.yaml
-    ├── .env.example
     └── local_settings.py
 scripts/
 └── sync-env.sh          # rebuilds local .env from Komodo
