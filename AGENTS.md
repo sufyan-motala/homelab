@@ -77,6 +77,7 @@ Do **not** run `docker compose up` by hand on the-ark. Doing so creates a second
 - `PUID=99`, `PGID=100`, `TZ=America/Toronto`. Reuse the `x-common-env` anchor in `the-ark` stack.
 - Shared network: `the-ark_homelab_net`, created by the `the-ark` stack. Other stacks join it as `external: true`.
 - GPU services use `deploy.resources.reservations.devices` with `driver: nvidia`.
+- Use `:latest` (or the image's rolling equivalent) tags. Don't pin image versions or suggest pinning; the owner prefers automatic updates on redeploy. Exception: a major-version tag where an upgrade needs manual migration (e.g. `postgres:15-alpine`, whose data dir is tied to the major version).
 - Set `container_name` explicitly. Homepage widgets and inter-service URLs (e.g. `http://sonarr:8989`) depend on it.
 - When adding a service, also add it to `stacks/the-ark/homepage/services.yaml` and the `README.md` tables.
 - Technitium DNS settings live only in its data file. Change them by editing and re-running `stacks/the-ark/technitium/configure.sh`, not in the web UI, so the repo stays the source of truth. Use the same script for any future DNS server so all of them match.

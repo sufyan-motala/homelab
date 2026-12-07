@@ -2,7 +2,7 @@
 
 Infrastructure-as-code for my homelab. This repo holds the Docker Compose stacks running on **the-ark**, deployed by [Komodo](https://komo.do).
 
-> Last verified against the live server: 2026-12-03
+> Last verified against the live server: 2026-12-07
 
 ## Overview
 
@@ -133,7 +133,7 @@ All on the `the-ark_homelab_net` bridge network unless noted. Common env: `PUID=
 | recyclarr | — | Syncs TRaSH quality profiles to Sonarr/Radarr (`recyclarr.yml`) |
 | sabnzbd | 8081 → 8080 | Usenet downloader. Mounts `/mnt/user/data` like the *arrs (a direct `/mnt/cache/data` mount broke when the mover deleted that folder) |
 | scrypted | 10443 (host network) | Camera / HomeKit bridge, GPU |
-| technitium | 53 tcp/udp, 5380 UI (host network) | Technitium DNS, tuned for latency: forwards over UDP to Cloudflare + Google concurrently, big cache with prefetch, instant serve-stale (expired entries answered from cache, refreshed in background), no blocking, no local DNSSEC. Settings are applied by `stacks/the-ark/technitium/configure.sh`. **The network's only DNS server** (see [DNS](#dns)) |
+| technitium | 53 tcp/udp, 5380 UI (host network) | Technitium DNS, tuned for latency: forwards over UDP to Cloudflare + Google (all four raced on every miss), big cache (min TTL 300s) with prefetch, instant serve-stale (expired entries answered from cache, refreshed in background), no blocking, no local DNSSEC. Settings are applied by `stacks/the-ark/technitium/configure.sh`. **The network's only DNS server** (see [DNS](#dns)) |
 | homeassistant | 8123 (host network) | Home Assistant (container install, LAN only). Config in `/mnt/user/appdata/homeassistant` and managed in the HA UI, not in this repo |
 | scrutiny | 8082 → 8080 | Disk SMART monitoring |
 | binhex-krusader | 6080 | Web file manager (`/mnt/user` → `/media`) |

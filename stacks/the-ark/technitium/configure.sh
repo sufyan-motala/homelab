@@ -9,6 +9,8 @@
 # Goal: lowest latency, no ad blocking.
 # Forwarders were picked by measured latency from this network (2026-12-03):
 #   1.1.1.1 ~21ms, 8.8.8.8 ~23ms, Quad9 ~26-29ms, OpenDNS ~36ms.
+# Re-measured from the-ark 2026-12-07 (p50/p90 ms): Cloudflare 16/20, Google 17/24-36 (spikes to 76),
+# Quad9 22/25, OpenDNS 16/38, AdGuard 61/68. Cached answers 0ms; a miss costs only the upstream RTT.
 set -euo pipefail
 
 HOST="${1:-192.168.1.201}"
@@ -23,11 +25,12 @@ TOKEN=$(curl -fsS -X POST "$API/user/login" \
 trap 'curl -fsS -X POST "$API/user/logout" --data-urlencode "token=$TOKEN" >/dev/null' EXIT
 
 settings=(
-  # Forwarding: Cloudflare + Google over plain UDP, queried concurrently; fastest reply wins.
+  # Forwarding: Cloudflare + Google over plain UDP. All four are raced on every cache miss and the
+  # fastest reply wins, so one slow upstream (Google has occasional 40-80ms spikes) never shows up.
   "forwarders=1.1.1.1,8.8.8.8,1.0.0.1,8.8.4.4"
   "forwarderProtocol=Udp"
   "concurrentForwarding=true"
-  "forwarderConcurrency=2"
+  "forwarderConcurrency=4"
   "forwarderTimeout=1000"
   "forwarderRetries=2"
 
@@ -38,8 +41,10 @@ settings=(
   "dnssecValidation=false"
 
   # Cache: big, persisted across restarts, prefetch names queried in the last 30s before expiry.
+  # Min TTL 300 also makes clients cache answers longer, saving LAN/Wi-Fi round trips for short-TTL
+  # names (Discord, VS Code, Microsoft). Tradeoff: DNS-based failover can take up to 5 min to be seen.
   "cacheMaximumEntries=100000"
-  "cacheMinimumRecordTtl=60"
+  "cacheMinimumRecordTtl=300"
   "saveCache=true"
   "enableCachePrefetch=true"
   "cachePrefetchTrigger=30"
