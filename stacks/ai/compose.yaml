@@ -1,6 +1,30 @@
 # AI stack: Hermes Agent (Nous Research). Kept apart so frequent tinkering never restarts media, DNS or HA.
 # Hermes owns its own config: /mnt/user/appdata/hermes/config.yaml (model, webapp, env passthrough) is
 # changed with `docker exec hermes hermes config set ...`, not in this repo. Secrets come from Komodo.
+# Honcho (Plastic Labs) is Hermes's self-hosted memory backend: api + deriver worker + Postgres/pgvector + Redis.
+# It has no host ports, so only containers on the homelab network can reach it (http://honcho-api:8000).
+# Its LLM and embedding calls go to OpenRouter with the same key Hermes uses.
+
+x-honcho-env: &honcho-env
+  TZ: America/Toronto
+  DB_CONNECTION_URI: postgresql+psycopg://honcho:${HONCHO_DB_PASSWORD}@honcho-db:5432/honcho
+  CACHE_URL: redis://honcho-redis:6379/0?suppress=true
+  CACHE_ENABLED: "true"
+  AUTH_USE_AUTH: "false" # unreachable from the LAN (no host port)
+  TELEMETRY_ENABLED: "false"
+  LLM_OPENAI_API_KEY: ${OPENROUTER_API_KEY}
+  LLM_OPENAI_BASE_URL: https://openrouter.ai/api/v1
+  EMBEDDING_MODEL_CONFIG__MODEL: openai/text-embedding-3-small
+  EMBEDDING_MODEL_CONFIG__OVERRIDES__BASE_URL: https://openrouter.ai/api/v1
+  DERIVER_MODEL_CONFIG__MODEL: &honcho-model openai/gpt-5.4-mini
+  SUMMARY_MODEL_CONFIG__MODEL: *honcho-model
+  DREAM_DEDUCTION_MODEL_CONFIG__MODEL: *honcho-model
+  DREAM_INDUCTION_MODEL_CONFIG__MODEL: *honcho-model
+  DIALECTIC_LEVELS__minimal__MODEL_CONFIG__MODEL: *honcho-model
+  DIALECTIC_LEVELS__low__MODEL_CONFIG__MODEL: *honcho-model
+  DIALECTIC_LEVELS__medium__MODEL_CONFIG__MODEL: *honcho-model
+  DIALECTIC_LEVELS__high__MODEL_CONFIG__MODEL: *honcho-model
+  DIALECTIC_LEVELS__max__MODEL_CONFIG__MODEL: *honcho-model
 
 networks:
   homelab_net:
@@ -39,9 +63,76 @@ services:
       TAUTULLI_API_KEY: ${TAUTULLI_API_KEY}
       PLEX_TOKEN: ${PLEX_TOKEN}
       UNRAID_API_KEY: ${UNRAID_API_KEY}
+      GITHUB_TOKEN: ${GITHUB_TOKEN} # fine-grained: homelab + jarvis-vault repos, Contents read/write
     volumes:
       - /mnt/user/appdata/hermes:/opt/data
     deploy:
       resources:
         limits:
           memory: 4G
+
+  honcho-api:
+    image: ghcr.io/plastic-labs/honcho:latest
+    container_name: honcho-api
+    restart: always
+    entrypoint: ["sh", "docker/entrypoint.sh"] # runs DB migrations, then the API on :8000
+    networks:
+      - homelab_net
+    environment: *honcho-env
+    depends_on:
+      honcho-db:
+        condition: service_healthy
+      honcho-redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  honcho-deriver:
+    image: ghcr.io/plastic-labs/honcho:latest
+    container_name: honcho-deriver
+    restart: always
+    entrypoint: ["/app/.venv/bin/python", "-m", "src.deriver"] # background reasoning worker
+    networks:
+      - homelab_net
+    environment: *honcho-env
+    depends_on:
+      honcho-api:
+        condition: service_healthy
+
+  honcho-db:
+    image: pgvector/pgvector:pg15 # major-version tag: upgrades need a manual dump/restore
+    container_name: honcho-db
+    restart: always
+    networks:
+      - homelab_net
+    environment:
+      TZ: America/Toronto
+      POSTGRES_DB: honcho
+      POSTGRES_USER: honcho
+      POSTGRES_PASSWORD: ${HONCHO_DB_PASSWORD}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - /mnt/user/appdata/honcho/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U honcho -d honcho"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  honcho-redis:
+    image: redis:latest
+    container_name: honcho-redis
+    restart: always
+    networks:
+      - homelab_net
+    volumes:
+      - /mnt/user/appdata/honcho/redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
