@@ -203,8 +203,8 @@ Django overrides in `stacks/mediacms/local_settings.py`.
 | Service | Port | Purpose |
 | --- | --- | --- |
 | hermes | 9121 → 9120 (webapp) | [Hermes Agent](https://hermesagent.com) (Nous Research). LLM via OpenRouter; chat in the webapp (LAN, basic auth `admin`) or Telegram (allowlisted users only) |
-| kokoro | — (internal `:8880`) | [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI) CPU text-to-speech, OpenAI-compatible. Hermes's voice (`bm_george`) |
-| speaches | — (internal `:8000`) | [Speaches](https://github.com/speaches-ai/speaches) CPU speech-to-text (faster-whisper `small.en`, preloaded), OpenAI-compatible. Models cached in `/mnt/user/appdata/speaches` |
+| kokoro | — (internal `:8880`) | [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI) GPU text-to-speech, OpenAI-compatible. Hermes's voice (`bm_george`) |
+| speaches | — (internal `:8000`) | [Speaches](https://github.com/speaches-ai/speaches) GPU speech-to-text (faster-whisper `small.en`, preloaded), OpenAI-compatible. Models cached in `/mnt/user/appdata/speaches` |
 | honcho-api | — (internal `:8000`) | [Honcho](https://github.com/plastic-labs/honcho) memory server for Hermes. Runs DB migrations on start |
 | honcho-deriver | — | Honcho background worker: derives conclusions, summaries and dreams from conversations |
 | honcho-db | — | Postgres 15 + pgvector for Honcho, data in `/mnt/user/appdata/honcho/postgres` |
