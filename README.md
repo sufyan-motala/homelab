@@ -10,6 +10,7 @@ Infrastructure-as-code for my homelab. This repo holds the Docker Compose stacks
 Internet
    │
    ├── Cloudflare Tunnel (cloudflared container) ──► requests.sufyan.ca, videos.sufyan.ca
+   ├── WireGuard (wg-easy, UDP 51820, UDM port forward) ──► sufyan.ddns.net
    │
 UDM Pro (192.168.1.1) ── gateway, UniFi Network 11.1
    │   Network: "Default" 192.168.1.0/24, VLAN 1 (no other VLANs), IPv6 disabled
@@ -147,7 +148,7 @@ Real values live only in each Komodo Stack's **Environment**. Komodo writes them
 
 Grouped by how often they change and what a restart breaks, so routine edits never redeploy DNS or Home Assistant. Bridge-network services share the `homelab` network, created by `network` (so **deploy `network` first** on a fresh install), and reach each other by `container_name` (e.g. `http://subgen:9000`).
 
-### `network` — DNS and the tunnel
+### `network` — DNS, the tunnel and WireGuard
 
 ⚠️ A redeploy takes **DNS down for the whole network** for a few seconds. Change it rarely.
 
@@ -155,6 +156,7 @@ Grouped by how often they change and what a restart breaks, so routine edits nev
 | --- | --- | --- |
 | technitium | 53 tcp/udp, 5380 UI (host network) | **The network's only DNS server.** Setup in [DNS](#dns) |
 | cloudflared | — | Cloudflare Tunnel for public hostnames |
+| wg-easy | 51820/udp, 51821 UI | WireGuard VPN, full tunnel with DNS via Technitium. State in `/mnt/user/appdata/wg-easy`. See [WireGuard](#wireguard) |
 
 ### `media` — Plex, the *arrs, downloads
 
@@ -226,18 +228,24 @@ Django overrides in `stacks/mediacms/local_settings.py`.
 
 ## Public exposure
 
-Nothing is port-forwarded on the UDM Pro for these services. Public access goes through the Cloudflare Tunnel, whose hostname → service routes are configured in the Cloudflare Zero Trust dashboard, not in this repo. Routes point at host ports (`http://192.168.1.201:<port>`), not container names, so they don't depend on Docker networks.
+The only UDM Pro port forward is WireGuard (below). Nothing else is port-forwarded. Public access goes through the Cloudflare Tunnel, whose hostname → service routes are configured in the Cloudflare Zero Trust dashboard, not in this repo. Routes point at host ports (`http://192.168.1.201:<port>`), not container names, so they don't depend on Docker networks.
 
 | Hostname | Service |
 | --- | --- |
 | requests.sufyan.ca | seerr (`:5055`, behind Cloudflare Access) |
 | videos.sufyan.ca | mediacms (`:8090`) |
 
+### WireGuard
+
+WireGuard is UDP, so it can't use the Cloudflare Tunnel. It is the one exception to "no UDM port forwards": **UDP 51820 → 192.168.1.201:51820** on the UDM Pro (set manually in UniFi). Clients connect to `sufyan.ddns.net`, which must track the WAN IP (DDNS). The wg-easy UI (`:51821`, plain HTTP) is LAN only; never forward or tunnel it.
+
+First start shows a setup wizard: create the admin account, then under Admin → Config set Host `sufyan.ddns.net`, Port `51820`, and under Admin → Interface/Defaults set DNS `192.168.1.201` and Allowed IPs `0.0.0.0/0, ::/0` (full tunnel). Clients, keys and settings live in `/mnt/user/appdata/wg-easy` (back it up; it holds private keys).
+
 ## Repo layout
 
 ```text
 stacks/                  # one dir per Komodo stack, each with compose.yaml
-├── network/             # technitium, cloudflared; creates the `homelab` network
+├── network/             # technitium, cloudflared, wg-easy; creates the `homelab` network
 │   └── technitium/      # configure.sh: applies DNS settings via API
 ├── media/               # plex, *arrs, sabnzbd, seerr, tautulli
 │   └── recyclarr.yml

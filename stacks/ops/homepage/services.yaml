@@ -164,6 +164,12 @@
           key: "{{HOMEPAGE_VAR_UNIFI_KEY}}"
           fields: ["uptime", "wan", "lan_users", "wlan_users"]
 
+    - WireGuard:
+        icon: wireguard.png
+        href: http://192.168.1.201:51821
+        server: unraid
+        container: wg-easy
+
     - Komodo:
         icon: komodo.png
         href: http://192.168.1.201:9120
