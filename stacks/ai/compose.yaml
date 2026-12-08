@@ -3,6 +3,8 @@
 # changed with `docker exec hermes hermes config set ...`, not in this repo. Secrets come from Komodo.
 # Honcho (Plastic Labs) is Hermes's self-hosted memory backend: api + deriver worker + Postgres/pgvector + Redis.
 # It has no host ports, so only containers on the homelab network can reach it (http://honcho-api:8000).
+# Voice: kokoro (TTS) and speaches (STT) are OpenAI-compatible, CPU-only, internal-only servers. Hermes uses them
+# through tts.openai.base_url (config.yaml) and STT_OPENAI_BASE_URL below. The GPU is left to Plex/subgen.
 # Its LLM and embedding calls go to OpenRouter with the same key Hermes uses.
 
 x-honcho-env: &honcho-env
@@ -54,12 +56,50 @@ services:
       HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: ${HERMES_WEB_PASSWORD}
       HERMES_DASHBOARD_BASIC_AUTH_SECRET: ${HERMES_WEB_SECRET} # keeps webapp logins valid across restarts
       HASS_URL: http://192.168.1.201:8123 # Home Assistant plugin (HA is on the host network, so not by container name)
+      # Self-hosted voice: Hermes's "openai" STT/TTS providers talk to these instead of api.openai.com.
+      # The key is a placeholder (neither server checks it); the endpoints are not reachable outside the homelab network.
+      VOICE_TOOLS_OPENAI_KEY: local-voice
+      STT_OPENAI_BASE_URL: http://speaches:8000/v1
+      STT_OPENAI_MODEL: Systran/faster-whisper-small.en
     volumes:
       - /mnt/user/appdata/hermes:/opt/data
     deploy:
       resources:
         limits:
           memory: 4G
+
+  kokoro:
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:latest
+    container_name: kokoro
+    restart: always
+    networks:
+      - homelab_net
+    environment:
+      TZ: America/Toronto
+    # No host port: OpenAI-compatible TTS at http://kokoro:8880/v1/audio/speech (British voices: bm_george, bm_lewis, bm_daniel)
+
+  speaches:
+    image: ghcr.io/speaches-ai/speaches:latest-cpu
+    container_name: speaches
+    restart: always
+    user: "99:100"
+    networks:
+      - homelab_net
+    environment:
+      TZ: America/Toronto
+      HF_HOME: /cache
+      HF_HUB_CACHE: /cache
+      PRELOAD_MODELS: '["Systran/faster-whisper-small.en"]'
+      STT_MODEL_TTL: "-1" # keep the model loaded so voice notes don't wait on a cold start
+    volumes:
+      - /mnt/user/appdata/speaches:/cache
+    # No host port: OpenAI-compatible STT at http://speaches:8000/v1/audio/transcriptions
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
 
   honcho-api:
     image: ghcr.io/plastic-labs/honcho:latest

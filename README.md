@@ -203,6 +203,8 @@ Django overrides in `stacks/mediacms/local_settings.py`.
 | Service | Port | Purpose |
 | --- | --- | --- |
 | hermes | 9121 → 9120 (webapp) | [Hermes Agent](https://hermesagent.com) (Nous Research). LLM via OpenRouter; chat in the webapp (LAN, basic auth `admin`) or Telegram (allowlisted users only) |
+| kokoro | — (internal `:8880`) | [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI) CPU text-to-speech, OpenAI-compatible. Hermes's voice (`bm_george`) |
+| speaches | — (internal `:8000`) | [Speaches](https://github.com/speaches-ai/speaches) CPU speech-to-text (faster-whisper `small.en`, preloaded), OpenAI-compatible. Models cached in `/mnt/user/appdata/speaches` |
 | honcho-api | — (internal `:8000`) | [Honcho](https://github.com/plastic-labs/honcho) memory server for Hermes. Runs DB migrations on start |
 | honcho-deriver | — | Honcho background worker: derives conclusions, summaries and dreams from conversations |
 | honcho-db | — | Postgres 15 + pgvector for Honcho, data in `/mnt/user/appdata/honcho/postgres` |
@@ -216,6 +218,7 @@ Django overrides in `stacks/mediacms/local_settings.py`.
 - Hermes keeps credentials it uses itself out of its terminal and `execute_code` tools, and `env_passthrough` can't override that: `HASS_TOKEN`, `OPENROUTER_API_KEY`, `TELEGRAM_BOT_TOKEN`, `GITHUB_TOKEN`/`GH_TOKEN`, `HERMES_DASHBOARD_*` and other provider/platform keys. To give its tools such a value, use another name (hence `HOMELAB_GITHUB_TOKEN`). Check a name with `docker exec hermes /opt/hermes/.venv/bin/python -c 'import terminal_backends.local_env_policy as p; print("NAME" in p._HERMES_PROVIDER_ENV_BLOCKLIST)'`.
 - Home Assistant: the `homeassistant` plugin (enabled automatically because `HASS_TOKEN` is set) gives Hermes `ha_*` tools, using `HASS_URL` from `compose.yaml`. Its event feed is off: no `watch_domains`/`watch_entities`/`watch_all` is set under `platforms.homeassistant.extra`, so no HA state change reaches the agent.
 - Honcho has no host ports and auth is off. It is reachable only from the `homelab` network (`http://honcho-api:8000`). Its LLM (`openai/gpt-5.4-mini`) and embedding (`openai/text-embedding-3-small`) calls use `OPENROUTER_API_KEY`. Hermes points at it via `/mnt/user/appdata/hermes/honcho.json` (`baseUrl`). `pg15` is pinned: a major upgrade needs a dump/restore.
+- Voice: `kokoro` and `speaches` have no host ports. Hermes reaches STT through `STT_OPENAI_BASE_URL`/`STT_OPENAI_MODEL` (compose env) and TTS through `tts.openai.base_url http://kokoro:8880/v1` + `tts.openai.voice bm_george` (set with `hermes config set`; `tts.provider openai`, `stt.provider openai`). `VOICE_TOOLS_OPENAI_KEY` is a placeholder, not a secret.
 - Hermes's reference library (Obsidian vault) is at `/mnt/user/appdata/hermes/vault`, pushed to the `sufyan-motala/jarvis-vault` repo (keep it private).
 
 ### `komodo` (not in repo)
