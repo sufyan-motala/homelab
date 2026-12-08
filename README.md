@@ -144,6 +144,7 @@ Real values live only in each Komodo Stack's **Environment**. Komodo writes them
 | `HERMES_WEB_PASSWORD`, `HERMES_WEB_SECRET` | ai | Chosen freely (Hermes webapp `admin` login); secret = `openssl rand -base64 32` |
 | `HONCHO_DB_PASSWORD` | ai | Chosen freely (`openssl rand -hex 24`). Honcho's Postgres password, applied on first start only |
 | `HOMELAB_GITHUB_TOKEN` | ai | GitHub → Settings → Developer settings → Fine-grained tokens. Repos: `homelab`, `jarvis-vault`; permission Contents read/write. Lets Hermes push. Not named `GITHUB_TOKEN`: Hermes hides that name from its tools |
+| `GARMIN_PERSONAL_API_KEY` | ai | Garmin personal API key, used by Hermes's tools |
 
 ## Stacks
 
