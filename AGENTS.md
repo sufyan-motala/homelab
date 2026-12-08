@@ -52,7 +52,7 @@ Before pushing:
 
 - Validate: `docker compose -f stacks/<stack>/compose.yaml config -q` (with dummy values for `${VAR}`s).
 - A full redeploy runs `docker compose pull`, so **every `:latest` container in that stack updates and restarts** (Plex included). Tell the user. Any `network` redeploy takes **DNS down for the whole LAN**.
-- New secret: add it to the stack's Environment in Komodo **first**, and to the `ai` stack's (it holds every key), then add a row to the README Secrets table and the name to Hermes's `terminal.env_passthrough`.
+- New secret: add it to the stack's Environment in Komodo **first**, and to the `ai` stack's (it holds every key), then add a row to the README Secrets table and the name to Hermes's `terminal.env_passthrough` (unless Hermes blocks the name; see the `ai` section in README).
 - New mounted config file: add it to the stack's `config_files` in Komodo (`UpdateStack`; the list is replaced whole, so read it and append), with `services` and `requires: Restart`, and to the README table.
 - New file under `ops/homepage/`: Homepage generates missing files (e.g. `custom.css`) in the server checkout, and Komodo's `git pull --rebase` fails if an untracked file sits where a tracked one is added. Check `ssh the-ark 'git -C /etc/komodo/stacks/ops status --short'`. On a clash, add the path to that checkout's `.git/info/exclude` (with approval).
 

@@ -141,7 +141,7 @@ Real values live only in each Komodo Stack's **Environment**. Komodo writes them
 | `TELEGRAM_ALLOWED_USERS` | ai | Your Telegram user ID(s), comma-separated (e.g. from @userinfobot). Not secret, but kept out of this public repo |
 | `HERMES_WEB_PASSWORD`, `HERMES_WEB_SECRET` | ai | Chosen freely (Hermes webapp `admin` login); secret = `openssl rand -base64 32` |
 | `HONCHO_DB_PASSWORD` | ai | Chosen freely (`openssl rand -hex 24`). Honcho's Postgres password, applied on first start only |
-| `GITHUB_TOKEN` | ai | GitHub → Settings → Developer settings → Fine-grained tokens. Repos: `homelab`, `jarvis-vault`; permission Contents read/write. Lets Hermes push |
+| `HOMELAB_GITHUB_TOKEN` | ai | GitHub → Settings → Developer settings → Fine-grained tokens. Repos: `homelab`, `jarvis-vault`; permission Contents read/write. Lets Hermes push. Not named `GITHUB_TOKEN`: Hermes hides that name from its tools |
 
 ## Stacks
 
@@ -207,10 +207,12 @@ Django overrides in `stacks/mediacms/local_settings.py`.
 | honcho-redis | — | Honcho cache, data in `/mnt/user/appdata/honcho/redis` |
 
 - State and config in `/mnt/user/appdata/hermes` (`config.yaml`, `.env`, `SOUL.md`, memories, skills, sessions). Hermes owns these files and migrates them on upgrade, so they are not in this repo. Change settings with `docker exec hermes hermes config set <key> <value>`.
-- Settings applied there: `model.provider openrouter` + `model.default`, `webapp.enabled/host 0.0.0.0/port 9120`, `memory.provider honcho`, and `terminal.env_passthrough` listing every key in [Secrets](#secrets).
+- Settings applied there: `model.provider openrouter` + `model.default`, `webapp.enabled/host 0.0.0.0/port 9120`, `memory.provider honcho`, and `terminal.env_passthrough` listing every key in [Secrets](#secrets) that Hermes doesn't block (below).
 - **The `ai` stack's Komodo Environment is the master list: it holds every key in [Secrets](#secrets)**, and `hermes` loads them all (`env_file: .env`). When you add a secret anywhere, add it to `ai` too, then redeploy `ai` and append it to `terminal.env_passthrough`. Its tools run inside its own container (no Docker socket, no `/mnt/user` mount), but the keys include Komodo admin, Home Assistant, UniFi, Technitium admin and the Cloudflare tunnel token, so Hermes can manage the whole lab through their APIs.
-- ⚠️ `GITHUB_TOKEN` lets Hermes push to this repo's `main`, which Komodo deploys automatically. So Hermes (or anyone who reaches it through Telegram or the webapp) can deploy any container, which amounts to root on the-ark, and can take DNS down. Chosen deliberately; to undo it, scope the token to `jarvis-vault` only.
+- ⚠️ `HOMELAB_GITHUB_TOKEN` lets Hermes push to this repo's `main`, which Komodo deploys automatically. So Hermes (or anyone who reaches it through Telegram or the webapp) can deploy any container, which amounts to root on the-ark, and can take DNS down. Chosen deliberately; to undo it, scope the token to `jarvis-vault` only.
 - Never run two Hermes containers on the same data directory.
+- Hermes keeps credentials it uses itself out of its terminal and `execute_code` tools, and `env_passthrough` can't override that: `HASS_TOKEN`, `OPENROUTER_API_KEY`, `TELEGRAM_BOT_TOKEN`, `GITHUB_TOKEN`/`GH_TOKEN`, `HERMES_DASHBOARD_*` and other provider/platform keys. To give its tools such a value, use another name (hence `HOMELAB_GITHUB_TOKEN`). Check a name with `docker exec hermes /opt/hermes/.venv/bin/python -c 'import terminal_backends.local_env_policy as p; print("NAME" in p._HERMES_PROVIDER_ENV_BLOCKLIST)'`.
+- Home Assistant: the `homeassistant` plugin (enabled automatically because `HASS_TOKEN` is set) gives Hermes `ha_*` tools, using `HASS_URL` from `compose.yaml`. Its event feed is off: no `watch_domains`/`watch_entities`/`watch_all` is set under `platforms.homeassistant.extra`, so no HA state change reaches the agent.
 - Honcho has no host ports and auth is off. It is reachable only from the `homelab` network (`http://honcho-api:8000`). Its LLM (`openai/gpt-5.4-mini`) and embedding (`openai/text-embedding-3-small`) calls use `OPENROUTER_API_KEY`. Hermes points at it via `/mnt/user/appdata/hermes/honcho.json` (`baseUrl`). `pg15` is pinned: a major upgrade needs a dump/restore.
 - Hermes's reference library (Obsidian vault) is at `/mnt/user/appdata/hermes/vault`, pushed to the `sufyan-motala/jarvis-vault` repo (keep it private).
 

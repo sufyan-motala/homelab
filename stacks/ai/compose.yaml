@@ -53,6 +53,7 @@ services:
       HERMES_DASHBOARD_BASIC_AUTH_USERNAME: admin
       HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: ${HERMES_WEB_PASSWORD}
       HERMES_DASHBOARD_BASIC_AUTH_SECRET: ${HERMES_WEB_SECRET} # keeps webapp logins valid across restarts
+      HASS_URL: http://192.168.1.201:8123 # Home Assistant plugin (HA is on the host network, so not by container name)
     volumes:
       - /mnt/user/appdata/hermes:/opt/data
     deploy:
