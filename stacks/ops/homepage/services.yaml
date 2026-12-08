@@ -132,6 +132,13 @@
         server: unraid
         container: hermes
 
+    - Usage:
+        icon: mdi-chart-donut
+        description: Claude limits, OpenRouter credits
+        href: http://192.168.1.201:9122
+        server: unraid
+        container: usage
+
     - Honcho:
         icon: mdi-brain
         description: Hermes memory

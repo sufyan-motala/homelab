@@ -68,6 +68,28 @@ services:
         limits:
           memory: 4G
 
+  usage:
+    image: python:3-alpine
+    container_name: usage
+    restart: always
+    user: "99:100"
+    command: python -u /app/app.py # stdlib only, no build or pip
+    networks:
+      - homelab_net
+    ports:
+      - "9122:8080" # dashboard: Claude limits + OpenRouter credits (LAN only, read-only)
+    environment:
+      TZ: America/Toronto
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+    volumes:
+      - ./usage/app.py:/app/app.py:ro
+      # Hermes's Claude OAuth credentials (read-only; Hermes refreshes the token, this app never does)
+      - /mnt/user/appdata/hermes/home/.claude:/claude:ro
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
   kokoro:
     image: ghcr.io/remsky/kokoro-fastapi-gpu:latest
     container_name: kokoro

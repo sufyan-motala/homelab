@@ -99,6 +99,7 @@ Komodo `config_files` (set in each Stack's config in Komodo, not in this repo):
 | ops | `homepage/bookmarks.yaml`, `docker.yaml`, `services.yaml`, `settings.yaml`, `widgets.yaml` | homepage |
 | media | `recyclarr.yml` | recyclarr |
 | mediacms | `local_settings.py` | mediacms |
+| ai | `usage/app.py` | usage |
 
 A file mounted into a container must be added to this list, or changes to it won't deploy. Manual deploy: **Deploy** in the Komodo UI, or the `DeployStack` API call. Komodo updates its checkout (`/etc/komodo/stacks/<stack>`) with `git checkout -f main && git pull --rebase`.
 
@@ -203,6 +204,7 @@ Django overrides in `stacks/mediacms/local_settings.py`.
 | Service | Port | Purpose |
 | --- | --- | --- |
 | hermes | 9121 → 9120 (webapp) | [Hermes Agent](https://hermesagent.com) (Nous Research). LLM via OpenRouter; chat in the webapp (LAN, basic auth `admin`) or Telegram (allowlisted users only) |
+| usage | 9122 → 8080 | Dashboard (`stacks/ai/usage/app.py`, stdlib Python on `python:3-alpine`): Claude subscription limits (Anthropic OAuth usage endpoint, using Hermes's `.credentials.json` mounted read-only) and OpenRouter credits (`/credits`, falling back to `/key`). LAN only, no auth, cached 60s |
 | kokoro | — (internal `:8880`) | [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI) GPU text-to-speech, OpenAI-compatible. Hermes's voice (`bm_george`) |
 | speaches | — (internal `:8000`) | [Speaches](https://github.com/speaches-ai/speaches) GPU speech-to-text (faster-whisper `small.en`, preloaded), OpenAI-compatible. Models cached in `/mnt/user/appdata/speaches` |
 | honcho-api | — (internal `:8000`) | [Honcho](https://github.com/plastic-labs/honcho) memory server for Hermes. Runs DB migrations on start |
