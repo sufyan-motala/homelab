@@ -141,6 +141,8 @@ Real values live only in each Komodo Stack's **Environment**. Komodo writes them
 | `TELEGRAM_BOT_TOKEN` | ai | Telegram → @BotFather → `/newbot` |
 | `TELEGRAM_ALLOWED_USERS` | ai | Your Telegram user ID(s), comma-separated (e.g. from @userinfobot). Not secret, but kept out of this public repo |
 | `HERMES_WEB_PASSWORD`, `HERMES_WEB_SECRET` | ai | Chosen freely (Hermes webapp `admin` login); secret = `openssl rand -base64 32` |
+| `IOS_WDA_BUNDLE_ID`, `IOS_ASC_KEY_ID`, `IOS_ASC_ISSUER_ID` | ios | Bundle ID chosen freely (e.g. `com.<name>.WebDriverAgentRunner`); key and issuer ID from App Store Connect → Users and Access → Integrations. Not secret, but kept out of this public repo |
+| `IOS_MCP_TOKEN` | ios, ai | Chosen freely (`openssl rand -hex 24`). Bearer token for the ios-agent MCP endpoint |
 | `HONCHO_DB_PASSWORD` | ai | Chosen freely (`openssl rand -hex 24`). Honcho's Postgres password, applied on first start only |
 | `HOMELAB_GITHUB_TOKEN` | ai | GitHub → Settings → Developer settings → Fine-grained tokens. Repos: `homelab`, `jarvis-vault`; permission Contents read/write. Lets Hermes push. Not named `GITHUB_TOKEN`: Hermes hides that name from its tools |
 
@@ -218,6 +220,17 @@ Django overrides in `stacks/mediacms/local_settings.py`.
 - Honcho has no host ports and auth is off. It is reachable only from the `homelab` network (`http://honcho-api:8000`). Its LLM (`openai/gpt-5.4-mini`) and embedding (`openai/text-embedding-3-small`) calls use `OPENROUTER_API_KEY`. Hermes points at it via `/mnt/user/appdata/hermes/honcho.json` (`baseUrl`). `pg15` is pinned: a major upgrade needs a dump/restore.
 - Hermes's reference library (Obsidian vault) is at `/mnt/user/appdata/hermes/vault`, pushed to the `sufyan-motala/jarvis-vault` repo (keep it private).
 
+### `ios` — spare iPhone for Hermes
+
+| Service | Port | Purpose |
+| --- | --- | --- |
+| ios-agent | — (internal `:3000/mcp`) | One privileged container: usbmuxd, [go-ios](https://github.com/danielpaulus/go-ios) (iOS 17+ tunnel, launches WebDriverAgent), [mobile-mcp](https://github.com/mobile-next/mobile-mcp) (Streamable HTTP MCP, bearer `IOS_MCP_TOKEN`) |
+
+- Purpose: a dedicated iPhone (logged into Chexy) that Hermes drives to draft the monthly house-bill payments from bill screenshots. Hermes never submits a payment without the owner's explicit approval.
+- No host ports: WebDriverAgent (`:8100`) is unauthenticated control of the phone. Hermes reaches `http://ios-agent:3000/mcp` over the `homelab` network, registered under `mcp_servers` in `/mnt/user/appdata/hermes/config.yaml` with the bearer token.
+- Pairing records persist in `/mnt/user/appdata/ios-agent/lockdown`; signing assets in `/mnt/user/appdata/ios-agent/config`.
+- Setup: plug in the phone, enable Developer Mode, tap Trust, create an App Store Connect API key, then `docker exec -it ios-agent /setup-wda.sh` (signs and installs WDA with the paid developer account, valid 1 year; no Mac needed). Not yet verified on hardware.
+
 ### `komodo` (not in repo)
 
 | Service | Port |
@@ -254,7 +267,8 @@ stacks/                  # one dir per Komodo stack, each with compose.yaml
 │   └── homepage/        # mounted into the homepage container
 ├── mediacms/
 │   └── local_settings.py
-└── ai/                  # hermes (Hermes Agent)
+├── ai/                  # hermes (Hermes Agent)
+└── ios/                 # ios-agent: Dockerfile, entrypoint.sh, setup-wda.sh (spare iPhone via MCP)
 scripts/
 └── sync-env.sh          # rebuilds local .env from Komodo
 .env.example             # template for .env (just the Komodo key; sync-env.sh fills the rest)
