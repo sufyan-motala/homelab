@@ -116,7 +116,7 @@ Komodo's own database lives in Docker named volumes (`komodo_mongo-data`) inside
 
 Real values live only in each Komodo Stack's **Environment**. Komodo writes them to that stack's `.env` at deploy time, and compose substitutes `${VAR}`. Nothing secret is committed. To add one: add it to the stack's Environment in Komodo **before** pushing the compose change that uses it, then add a row here.
 
-`scripts/sync-env.sh` merges every stack's Environment into the gitignored repo-root `.env`, used for managing the lab from a workstation. Only `KOMODO_API_KEY` / `KOMODO_API_SECRET` are entered there by hand (template: `.env.example`). A key in several stacks must have the same value in each, or the sync refuses.
+`scripts/sync-env.sh` merges every stack's Environment into the gitignored repo-root `.env`, used for managing the lab from a workstation. Only `KOMODO_API_KEY` / `KOMODO_API_SECRET` are entered there by hand (template: `.env.example`). A key in several stacks must have the same value in each, or the sync refuses. The `ai` stack holds every key (see [`ai`](#ai--ai-agent)), so it's in every row below as well. `.env` values are shell-quoted, so `. ./.env` is safe with any characters.
 
 | Key | Stack(s) | Where the value comes from |
 | --- | --- | --- |
@@ -207,8 +207,8 @@ Django overrides in `stacks/mediacms/local_settings.py`.
 | honcho-redis | — | Honcho cache, data in `/mnt/user/appdata/honcho/redis` |
 
 - State and config in `/mnt/user/appdata/hermes` (`config.yaml`, `.env`, `SOUL.md`, memories, skills, sessions). Hermes owns these files and migrates them on upgrade, so they are not in this repo. Change settings with `docker exec hermes hermes config set <key> <value>`.
-- Settings applied there: `model.provider openrouter` + `model.default`, `webapp.enabled/host 0.0.0.0/port 9120`, and `terminal.env_passthrough` listing the homelab API keys below.
-- Its tools run inside its own container (no Docker socket, no `/mnt/user` mount). It can call the media APIs with full-access keys (Sonarr, Radarr, Prowlarr, Bazarr, SABnzbd, Seerr, Tautulli, Plex) and Unraid (Viewer). No Home Assistant, Komodo or UniFi keys.
+- Settings applied there: `model.provider openrouter` + `model.default`, `webapp.enabled/host 0.0.0.0/port 9120`, `memory.provider honcho`, and `terminal.env_passthrough` listing every key in [Secrets](#secrets).
+- **The `ai` stack's Komodo Environment is the master list: it holds every key in [Secrets](#secrets)**, and `hermes` loads them all (`env_file: .env`). When you add a secret anywhere, add it to `ai` too, then redeploy `ai` and append it to `terminal.env_passthrough`. Its tools run inside its own container (no Docker socket, no `/mnt/user` mount), but the keys include Komodo admin, Home Assistant, UniFi, Technitium admin and the Cloudflare tunnel token, so Hermes can manage the whole lab through their APIs.
 - ⚠️ `GITHUB_TOKEN` lets Hermes push to this repo's `main`, which Komodo deploys automatically. So Hermes (or anyone who reaches it through Telegram or the webapp) can deploy any container, which amounts to root on the-ark, and can take DNS down. Chosen deliberately; to undo it, scope the token to `jarvis-vault` only.
 - Never run two Hermes containers on the same data directory.
 - Honcho has no host ports and auth is off. It is reachable only from the `homelab` network (`http://honcho-api:8000`). Its LLM (`openai/gpt-5.4-mini`) and embedding (`openai/text-embedding-3-small`) calls use `OPENROUTER_API_KEY`. Hermes points at it via `/mnt/user/appdata/hermes/honcho.json` (`baseUrl`). `pg15` is pinned: a major upgrade needs a dump/restore.
