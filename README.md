@@ -239,7 +239,7 @@ The only UDM Pro port forward is WireGuard (below). Nothing else is port-forward
 
 WireGuard is UDP, so it can't use the Cloudflare Tunnel. It is the one exception to "no UDM port forwards": **UDP 51820 → 192.168.1.201:51820** on the UDM Pro (set manually in UniFi). Clients connect to `sufyan.ddns.net`, which must track the WAN IP (DDNS). The wg-easy UI (`:51821`, plain HTTP) is LAN only; never forward or tunnel it.
 
-First start shows a setup wizard: create the admin account, then under Admin → Config set Host `sufyan.ddns.net`, Port `51820`, and under Admin → Interface/Defaults set DNS `192.168.1.201` and Allowed IPs `0.0.0.0/0, ::/0` (full tunnel). Clients, keys and settings live in `/mnt/user/appdata/wg-easy` (back it up; it holds private keys).
+First start (image `wg-easy:15`, a major-version pin like `pg15`) shows a setup wizard: create the admin account, then under Admin → Config set Host `sufyan.ddns.net`, Port `51820`, and under Admin → Interface/Defaults set DNS `192.168.1.201` and Allowed IPs `0.0.0.0/0, ::/0` (full tunnel). Clients, keys and settings live in `/mnt/user/appdata/wg-easy` (back it up; it holds private keys).
 
 ## Repo layout
 

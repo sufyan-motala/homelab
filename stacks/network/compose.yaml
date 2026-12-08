@@ -29,7 +29,7 @@ services:
     command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
 
   wg-easy:
-    image: ghcr.io/wg-easy/wg-easy:latest # v15+: first-run setup wizard in the UI (host sufyan.ddns.net, port 51820, DNS 192.168.1.201, allowed IPs 0.0.0.0/0, ::/0)
+    image: ghcr.io/wg-easy/wg-easy:15 # pinned to v15 (:latest may still resolve to v14, which needs WG_HOST/PASSWORD_HASH); first-run setup wizard in the UI (host sufyan.ddns.net, port 51820, DNS 192.168.1.201, allowed IPs 0.0.0.0/0, ::/0)
     container_name: wg-easy
     restart: always
     networks:
