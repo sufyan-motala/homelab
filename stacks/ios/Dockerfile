@@ -7,9 +7,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # go-ios (tunnel, WDA signing/launch, port forward) and mobile-mcp (MCP tools, Streamable HTTP).
 # Link the go-ios binary ourselves: npm may skip its postinstall script, which is what normally puts `ios` on PATH.
 RUN npm install -g go-ios @mobilenext/mobile-mcp \
- && ln -sf "$(find "$(npm root -g)/go-ios/dist" -path '*linux-$(dpkg --print-architecture)*' -name ios -type f 2>/dev/null | head -1)" /usr/local/bin/ios || true
-RUN command -v ios >/dev/null || ln -sf "$(find "$(npm root -g)/go-ios/dist" -name ios -type f | grep -E "linux-($(dpkg --print-architecture))" | head -1)" /usr/local/bin/ios
-RUN ios version && command -v mcp-server-mobile
+ && arch="$(dpkg --print-architecture)" \
+ && ln -sf "$(find "$(npm root -g)/go-ios/dist" -type f -name ios -path "*linux-${arch}*" | head -1)" /usr/local/bin/ios \
+ && ios version && command -v mcp-server-mobile
 
 COPY entrypoint.sh setup-wda.sh /
 RUN chmod +x /entrypoint.sh /setup-wda.sh
