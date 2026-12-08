@@ -89,7 +89,7 @@ services:
     image: ghcr.io/speaches-ai/speaches:latest-cuda
     container_name: speaches
     restart: always
-    user: "99:100"
+    user: "0:0" # the image venv lives under /home/ubuntu (not readable by 99:100); no host port, so root is contained
     networks:
       - homelab_net
     environment:
