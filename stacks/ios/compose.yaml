@@ -1,0 +1,35 @@
+# iOS stack: a spare, dedicated iPhone that Hermes drives through MCP (mobile-mcp + WebDriverAgent).
+# Use case: draft the monthly house-bill payments in the Chexy app from bill screenshots; a human approves every send.
+# One privileged container: usbmuxd, go-ios (iOS 17+ tunnel, launches WDA), mobile-mcp (Streamable HTTP on :3000/mcp).
+# No host ports on purpose: WDA (:8100) is unauthenticated phone control, so only containers on the homelab network
+# can reach it. Hermes connects to http://ios-agent:3000/mcp with the bearer token MOBILEMCP_AUTH.
+# Pairing records persist in appdata; the WDA app is signed with the paid Apple Developer account (1 year).
+
+networks:
+  homelab_net:
+    name: homelab
+    external: true
+
+services:
+  ios-agent:
+    build: .
+    container_name: ios-agent
+    restart: unless-stopped
+    privileged: true # whole USB bus: an iPhone's device node changes on every reboot / mode switch
+    networks:
+      - homelab_net
+    environment:
+      TZ: America/Toronto
+      WDA_BUNDLE_ID: ${IOS_WDA_BUNDLE_ID}
+      MOBILEMCP_AUTH: ${IOS_MCP_TOKEN}
+      IOS_ASC_KEY_ID: ${IOS_ASC_KEY_ID:-}
+      IOS_ASC_ISSUER_ID: ${IOS_ASC_ISSUER_ID:-}
+    volumes:
+      - /dev/bus/usb:/dev/bus/usb
+      - /mnt/user/appdata/ios-agent/lockdown:/var/lib/lockdown
+      - /mnt/user/appdata/ios-agent/config:/config # ASC .p8 key and the signed WDA assets (setup-wda.sh)
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep usbmuxd >/dev/null && pgrep -f mcp-server-mobile >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

@@ -165,6 +165,8 @@ Real values live only in each Komodo Stack's **Environment**. Komodo writes them
 | `LANGFUSE_ADMIN_EMAIL`, `LANGFUSE_ADMIN_PASSWORD` | ai-services | Langfuse UI login, created on first start only |
 | `HOMELAB_GITHUB_TOKEN` | ai | GitHub → Settings → Developer settings → Fine-grained tokens. Repos: `homelab`, `jarvis-vault` (plus the project repos Hermes ships); permission Contents read/write. Lets Hermes push. Not named `GITHUB_TOKEN`: Hermes hides that name from its tools |
 | `GARMIN_PERSONAL_API_KEY` | ai | Garmin personal API key, used by Hermes's tools |
+| `IOS_WDA_BUNDLE_ID`, `IOS_ASC_KEY_ID`, `IOS_ASC_ISSUER_ID` | ios | Bundle ID chosen freely (e.g. `com.<name>.WebDriverAgentRunner`); key and issuer ID from App Store Connect → Users and Access → Integrations. Not secret, but kept out of this public repo |
+| `IOS_MCP_TOKEN` | ios, ai | Chosen freely (`openssl rand -hex 24`). Bearer token for the ios-agent MCP endpoint |
 
 ## Stacks
 
@@ -287,6 +289,17 @@ Apps built from my own repos, each published as an image by that repo's CI. Kept
 | transactions | 9124 → 8000 | [transactions](https://github.com/sufyan-motala/transactions): self-hosted bank-transaction viewer (SimpleFIN). Runs as `99:100`; SQLite in `/mnt/user/appdata/transactions` (back it up; holds encrypted bank credentials). Open self-registration, so it must stay LAN only. `TRANSACTIONS_SECRET_KEY` must never change |
 | transactions-demo | none (tunnel only) | Public demo of transactions (`DEMO_MODE=true`): a throwaway sandbox of sample data per visitor, no accounts, no outbound requests, data on tmpfs (256 MB). Cloudflare Tunnel route → `http://transactions-demo:8000`. Trusts `X-Forwarded-For` from the `homelab` network (172.20.0.0/16) |
 
+### `ios` — spare iPhone for Hermes
+
+| Service | Port | Purpose |
+| --- | --- | --- |
+| ios-agent | — (internal `:3000/mcp`) | One privileged container: usbmuxd, [go-ios](https://github.com/danielpaulus/go-ios) (iOS 17+ tunnel, launches WebDriverAgent), [mobile-mcp](https://github.com/mobile-next/mobile-mcp) (Streamable HTTP MCP, bearer `IOS_MCP_TOKEN`) |
+
+- Purpose: a dedicated iPhone (logged into Chexy) that Hermes drives to draft the monthly house-bill payments from bill screenshots. Hermes never submits a payment without the owner's explicit approval.
+- No host ports: WebDriverAgent (`:8100`) is unauthenticated control of the phone. Hermes reaches `http://ios-agent:3000/mcp` over the `homelab` network, registered under `mcp_servers` in `/mnt/user/appdata/hermes/config.yaml` with the bearer token.
+- Pairing records persist in `/mnt/user/appdata/ios-agent/lockdown`; signing assets in `/mnt/user/appdata/ios-agent/config`.
+- Setup: plug in the phone, enable Developer Mode, tap Trust, create an App Store Connect API key, then `docker exec -it ios-agent /setup-wda.sh` (signs and installs WDA with the paid developer account, valid 1 year; no Mac needed). Not yet verified on hardware.
+
 ### `komodo` (not in repo)
 
 | Service | Port |
@@ -350,6 +363,7 @@ stacks/                  # one dir per Komodo stack, each with compose.yaml
 │   └── local_settings.py
 ├── apps/                # transactions (my own projects)
 ├── ai/                  # hermes (Hermes Agent)
+├── ios/                 # ios-agent: Dockerfile, entrypoint.sh, setup-wda.sh (spare iPhone via MCP)
 └── ai-services/         # honcho, ollama, searxng, usage, crawl4ai, miniflux, langfuse, changedetection
     ├── searxng/settings.yml
     ├── usage/app.py     # usage dashboard, mounted into the usage container
