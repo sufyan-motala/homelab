@@ -1,0 +1,9 @@
+timezone: America/Toronto
+base_packages:
+  - ca-certificates
+  - curl
+  - gnupg
+  - htop
+  - jq
+  - vim
+  - unattended-upgrades

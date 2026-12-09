@@ -1,0 +1,4 @@
+- name: Restart kiosk
+  ansible.builtin.systemd_service:
+    name: kiosk.service
+    state: restarted

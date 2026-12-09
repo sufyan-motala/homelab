@@ -1,0 +1,50 @@
+- name: Create monitoring directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ monitoring_dir }}"
+    - "{{ monitoring_dir }}/prometheus"
+    - "{{ monitoring_dir }}/grafana/provisioning/datasources"
+    - "{{ monitoring_dir }}/grafana/provisioning/dashboards"
+    - "{{ monitoring_dir }}/grafana/dashboards"
+
+- name: Render compose file
+  ansible.builtin.template:
+    src: compose.yaml.j2
+    dest: "{{ monitoring_dir }}/compose.yaml"
+    mode: "0600" # contains the Grafana admin password
+  register: monitoring_compose_file
+
+- name: Render Prometheus config
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: "{{ monitoring_dir }}/prometheus/prometheus.yml"
+    mode: "0644"
+  register: monitoring_prom_cfg
+
+- name: Render Grafana datasource
+  ansible.builtin.template:
+    src: datasource.yml.j2
+    dest: "{{ monitoring_dir }}/grafana/provisioning/datasources/prometheus.yml"
+    mode: "0644"
+
+- name: Render Grafana dashboard provider
+  ansible.builtin.copy:
+    src: dashboard-provider.yml
+    dest: "{{ monitoring_dir }}/grafana/provisioning/dashboards/provider.yml"
+    mode: "0644"
+
+- name: Sync dashboards
+  ansible.posix.synchronize:
+    src: dashboards/
+    dest: "{{ monitoring_dir }}/grafana/dashboards/"
+    delete: true
+    rsync_opts: ["--exclude=.gitkeep"]
+
+- name: Start the monitoring stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_dir }}"
+    state: present
+    recreate: "{{ 'always' if (monitoring_compose_file.changed or monitoring_prom_cfg.changed) else 'auto' }}"

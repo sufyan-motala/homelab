@@ -1,0 +1,15 @@
+# Copy to terraform.tfvars (gitignored). Real MACs go there, never in git.
+dns_zone = "home.arpa" # must already exist as a primary zone in Technitium
+
+hosts = {
+  argus = {
+    mac         = "aa:bb:cc:dd:ee:ff"
+    ip          = "192.168.1.203"
+    description = "Metrics wall: Grafana kiosk above the rack"
+  }
+  # oracle = {
+  #   mac         = "aa:bb:cc:dd:ee:00"
+  #   ip          = "192.168.1.202"
+  #   description = "Dedicated DNS (Technitium) + NUT"
+  # }
+}

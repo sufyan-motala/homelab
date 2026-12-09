@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+{% for t in prometheus_scrape_targets %}
+  - job_name: {{ t.name }}
+    static_configs:
+      - targets: {{ t.targets | to_json }}
+{% endfor %}

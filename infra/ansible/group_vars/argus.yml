@@ -1,0 +1,13 @@
+# Monitoring stack
+monitoring_dir: /opt/monitoring
+grafana_port: 3000
+prometheus_port: 9090
+prometheus_scrape_targets:
+  - name: argus
+    targets: ["host.docker.internal:9100"]
+  # - name: the-ark
+  #   targets: ["192.168.1.201:9100"]
+
+# Kiosk
+kiosk_user: kiosk
+kiosk_url: "http://localhost:{{ grafana_port }}/dashboards?kiosk"
