@@ -1,4 +1,4 @@
-# One fixed-IP reservation and one A record per host.
+# One fixed-IP reservation and one A record per host, plus the zone the records live in.
 
 resource "unifi_client" "host" {
   for_each = var.hosts
@@ -11,10 +11,17 @@ resource "unifi_client" "host" {
   local_dns_record = null
 }
 
+# The zone lives on oracle's Technitium (var.technitium_url). It cannot exist until oracle's
+# Technitium is installed, so the very first apply is `-target=unifi_client.host` (see infra/README.md).
+resource "technitium_zone" "lan" {
+  name = var.dns_zone
+  type = "Primary"
+}
+
 resource "technitium_record" "host" {
   for_each = var.hosts
 
-  zone      = var.dns_zone
+  zone      = technitium_zone.lan.name
   name      = "${each.key}.${var.dns_zone}"
   type      = "A"
   value     = each.value.ip

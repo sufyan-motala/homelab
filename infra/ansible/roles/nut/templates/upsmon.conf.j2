@@ -1,0 +1,6 @@
+# Managed by ansible (roles/nut). oracle's host-side monitor; the NUT server is the nut-upsd container.
+MONITOR {{ nut_ups_name }}@127.0.0.1 1 upsremote {{ nut_secondary_password }} secondary
+MINSUPPLIES 1
+SHUTDOWNCMD "/sbin/shutdown -h +0"
+POWERDOWNFLAG /etc/killpower
+FINALDELAY 5

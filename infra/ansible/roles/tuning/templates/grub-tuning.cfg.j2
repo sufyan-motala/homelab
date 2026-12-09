@@ -1,0 +1,12 @@
+# Managed by ansible (infra/ansible/roles/tuning). Edit group_vars/oracle.yml, not this file.
+{% set args = [] %}
+{% if tuning_cpu_idle == 'poll' %}
+{%   set _ = args.append('idle=poll') %}
+{% else %}
+{%   set _ = args.extend(['intel_idle.max_cstate=0', 'processor.max_cstate=1']) %}
+{% endif %}
+{% if tuning_pcie_aspm_off %}{% set _ = args.append('pcie_aspm=off') %}{% endif %}
+{% if tuning_usb_autosuspend_off %}{% set _ = args.append('usbcore.autosuspend=-1') %}{% endif %}
+{% if tuning_mitigations_off %}{% set _ = args.append('mitigations=off') %}{% endif %}
+{% set _ = args.extend(['nowatchdog', 'nmi_watchdog=0']) %}
+GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT {{ args | join(' ') }}"

@@ -11,9 +11,9 @@ variable "unifi_api_key" {
 }
 
 variable "technitium_url" {
-  description = "Technitium web/API URL. Point at the-ark now; switch to oracle once it is primary DNS."
+  description = "Technitium web/API URL. oracle is the network's only DNS server."
   type        = string
-  default     = "http://192.168.1.201:5380"
+  default     = "http://192.168.1.2:5380"
 }
 
 variable "technitium_api_token" {
@@ -23,12 +23,13 @@ variable "technitium_api_token" {
 }
 
 variable "dns_zone" {
-  description = "Existing Technitium primary zone that host names are created in"
+  description = "Primary zone that host names are created in (Terraform creates it)"
   type        = string
+  default     = "home.arpa"
 }
 
 variable "hosts" {
-  description = "Hosts that get a fixed IP and an A record. Add oracle here when its hardware exists."
+  description = "Hosts that get a fixed IP and an A record"
   type = map(object({
     mac         = string # lives only in the gitignored terraform.tfvars
     ip          = string

@@ -1,0 +1,50 @@
+# oracle: the network's only DNS server (Technitium, native) + NUT (Docker).
+# Every knob below is explained in infra/README.md ("oracle tuning").
+
+# --- Network: static IP on the box itself, so DNS never depends on DHCP being up ---
+static_ip_address: "{{ ansible_host }}"
+static_ip_prefix: 24
+static_ip_gateway: 192.168.1.1
+static_ip_interface: "{{ ansible_default_ipv4.interface }}"
+
+# --- Performance tuning (roles/tuning) ---
+tuning_disable_swap: true
+# CPU idle: "c1" = only the shallowest sleep state (~1-2 us wake-up). "poll" = never idle at all
+# (idle=poll: every core spins at 100%, more heat, less turbo headroom; rarely faster in practice).
+tuning_cpu_idle: c1
+tuning_pcie_aspm_off: true # no PCIe link power saving (NIC never naps between queries)
+tuning_usb_autosuspend_off: true # keeps the UPS's USB link awake for NUT
+# Spectre/Meltdown mitigations off = a few % faster syscalls, weaker isolation between processes.
+# Off by default: this box is on the LAN and runs one service, but leave it unless you accept that trade.
+tuning_mitigations_off: false
+tuning_nic_interfaces: ["{{ static_ip_interface }}"]
+tuning_nic_eee_off: true # Energy Efficient Ethernet off
+tuning_nic_coalesce_off: true # interrupt per packet instead of batching (best effort; not every NIC supports it)
+tuning_sysctls:
+  vm.swappiness: 0
+  vm.stat_interval: 10 # fewer per-CPU housekeeping wakeups
+  kernel.nmi_watchdog: 0
+  net.core.busy_read: 50 # busy-poll sockets for 50 us before sleeping
+  net.core.busy_poll: 50
+  net.core.rmem_default: 2097152 # bigger default UDP socket buffers: no drops on query bursts
+  net.core.wmem_default: 2097152
+  net.core.rmem_max: 16777216
+  net.core.wmem_max: 16777216
+  net.ipv4.ip_local_port_range: "1024 65535" # more random source ports for upstream queries
+  net.ipv4.tcp_fastopen: 3
+  net.ipv4.tcp_slow_start_after_idle: 0
+
+# --- Technitium (roles/technitium) ---
+technitium_upgrade: false # set true (-e technitium_upgrade=true) to re-run the official installer = update
+technitium_dotnet_server_gc: true # throughput-oriented .NET GC; uses more RAM
+technitium_nice: -10
+technitium_fallback_resolver: 1.1.1.1 # oracle's own /etc/resolv.conf fallback if Technitium is down
+
+# --- NUT (roles/nut) ---
+nut_dir: /opt/nut
+nut_ups_name: ups
+nut_ups_description: CyberPower OR1500LCDRTXL2U
+nut_driver: usbhid-ups
+nut_vendorid: "0764" # CyberPower
+nut_maxage: 25 # CyberPower units need more than the default 15 s
+nut_pollinterval: 15

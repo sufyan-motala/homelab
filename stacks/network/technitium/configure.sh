@@ -4,7 +4,8 @@
 # is the source of truth. Run it after a fresh install, or against a new DNS server to make it identical.
 #
 # Usage: stacks/network/technitium/configure.sh [host]   (default host: 192.168.1.201)
-# Needs TECHNITIUM_ADMIN_PASSWORD in the repo-root .env.
+# Needs TECHNITIUM_ADMIN_PASSWORD, from the environment or the repo-root .env.
+# oracle (192.168.1.2) gets it from Ansible (infra/ansible/roles/technitium).
 #
 # Goal: lowest latency, no ad blocking.
 # Forwarders were picked by measured latency from this network (2026-12-03):
@@ -16,8 +17,10 @@ set -euo pipefail
 HOST="${1:-192.168.1.201}"
 API="http://${HOST}:5380/api"
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
-set -a; . "$ROOT/.env"; set +a
-: "${TECHNITIUM_ADMIN_PASSWORD:?missing in .env}"
+if [ -z "${TECHNITIUM_ADMIN_PASSWORD:-}" ] && [ -f "$ROOT/.env" ]; then
+  set -a; . "$ROOT/.env"; set +a
+fi
+: "${TECHNITIUM_ADMIN_PASSWORD:?not set (environment or repo-root .env)}"
 
 TOKEN=$(curl -fsS -X POST "$API/user/login" \
   --data-urlencode "user=admin" --data-urlencode "pass=$TECHNITIUM_ADMIN_PASSWORD" |

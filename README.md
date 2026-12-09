@@ -32,7 +32,7 @@ UDM Pro (192.168.1.1) ── gateway, UniFi Network 11.1
 | the-ark host | Uses `192.168.1.1` (static, in Unraid network settings). Keep it that way, so the-ark can resolve while Docker is down |
 | IPv6 | Disabled on the Default network, so clients can't bypass Technitium via the UDM's IPv6 DNS |
 
-⚠️ **There is deliberately no fallback DNS server.** If Technitium or the-ark is down (reboot, Docker restart, array stop, Unraid identity/network changes), **the whole network loses DNS** until it's back. Emergency fix: in UniFi, set **Settings → Networks → Default → DHCP → DNS Server** back to Auto. Plan: a dedicated DNS server becomes primary, and the-ark becomes secondary (settings applied with the same `configure.sh`).
+⚠️ **There is deliberately no fallback DNS server.** If Technitium or the-ark is down (reboot, Docker restart, array stop, Unraid identity/network changes), **the whole network loses DNS** until it's back. Emergency fix: in UniFi, set **Settings → Networks → Default → DHCP → DNS Server** back to Auto. Plan: **oracle** (192.168.1.2, bare metal, Technitium native) replaces Technitium on the-ark as the only DNS server, with the same settings from `configure.sh`. Bring-up and cutover steps in [infra/README.md](infra/README.md#bring-up-oracle).
 
 ## the-ark
 

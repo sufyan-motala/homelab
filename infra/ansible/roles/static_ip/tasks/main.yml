@@ -1,0 +1,10 @@
+# The box was installed with DHCP and got its address from the UniFi reservation (Terraform).
+# Pin the same address on the host so DNS keeps working even if the UDM's DHCP is down
+# (e.g. oracle boots before the UDM after a power cut). Same IP, so applying it is just a reboot.
+- name: Static IP config (applied at next reboot)
+  ansible.builtin.template:
+    src: interfaces.j2
+    dest: /etc/network/interfaces
+    mode: "0644"
+    backup: true
+  notify: Flag reboot

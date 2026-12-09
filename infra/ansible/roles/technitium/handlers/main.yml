@@ -1,0 +1,7 @@
+- name: Restart Technitium
+  ansible.builtin.systemd_service:
+    name: dns.service
+    state: restarted
+    daemon_reload: true
+  # Before the first install dns.service does not exist yet; the installer starts it.
+  failed_when: false

@@ -1,0 +1,8 @@
+# Managed by ansible (roles/nut)
+[upsmon]
+    password = {{ nut_primary_password }}
+    upsmon primary
+
+[upsremote]
+    password = {{ nut_secondary_password }}
+    upsmon secondary

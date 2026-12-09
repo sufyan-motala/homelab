@@ -1,0 +1,29 @@
+# Managed by ansible (infra/ansible/roles/nut). Do not edit on the host.
+services:
+  nut-upsd:
+    image: instantlinux/nut-upsd:latest
+    container_name: nut-upsd
+    restart: always
+    cap_drop: [ALL]
+    cap_add: [SETGID, SETUID]
+    devices:
+      - /dev/bus/usb:/dev/bus/usb # USB link to the UPS
+    ports:
+      - "3493:3493" # NUT protocol, LAN clients (the-ark)
+    environment:
+      TZ: {{ timezone }}
+      NAME: {{ nut_ups_name }}
+      DESCRIPTION: "{{ nut_ups_description }}"
+      DRIVER: {{ nut_driver }}
+      VENDORID: "{{ nut_vendorid }}"
+      MAXAGE: "{{ nut_maxage }}"
+      POLLINTERVAL: "{{ nut_pollinterval }}"
+      API_USER: upsmon
+    secrets:
+      - nut-upsd-password
+    volumes:
+      - ./local/upsd.users:/etc/nut/local/upsd.users:ro
+
+secrets:
+  nut-upsd-password:
+    file: ./api-password

@@ -1,0 +1,10 @@
+# Managed by ansible (infra/ansible/roles/static_ip).
+source /etc/network/interfaces.d/*
+
+auto lo
+iface lo inet loopback
+
+auto {{ static_ip_interface }}
+iface {{ static_ip_interface }} inet static
+    address {{ static_ip_address }}/{{ static_ip_prefix }}
+    gateway {{ static_ip_gateway }}

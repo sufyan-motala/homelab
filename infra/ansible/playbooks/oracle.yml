@@ -1,0 +1,29 @@
+- name: Configure oracle (DNS + NUT)
+  hosts: oracle
+  vars_files:
+    - ../group_vars/secrets.yml
+  roles:
+    - base
+    - tuning
+    - static_ip
+    - technitium
+    - docker
+    - nut
+
+  post_tasks:
+    - name: Check whether a reboot is pending
+      ansible.builtin.stat:
+        path: /run/reboot-required
+      register: oracle_reboot_flag
+
+    # oracle is the only DNS server: a reboot takes DNS down for the whole LAN (~30-60 s).
+    # So it only reboots when asked: -e allow_reboot=true
+    - name: Reboot to apply kernel/network changes
+      ansible.builtin.reboot:
+        reboot_timeout: 600
+      when: oracle_reboot_flag.stat.exists and (allow_reboot | default(false) | bool)
+
+    - name: Reboot still needed
+      ansible.builtin.debug:
+        msg: "Reboot pending (kernel args / network). Re-run with -e allow_reboot=true when a DNS blip is OK."
+      when: oracle_reboot_flag.stat.exists and not (allow_reboot | default(false) | bool)

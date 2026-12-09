@@ -1,0 +1,27 @@
+#!/bin/sh
+# Managed by ansible (infra/ansible/roles/tuning). Runs at boot from perf-tuning.service.
+# Every step is best effort: a knob the hardware lacks is skipped, not fatal.
+
+# CPU: always run at the highest frequency policy.
+for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+  [ -w "$g" ] && echo performance > "$g"
+done
+for e in /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference; do
+  [ -w "$e" ] && echo performance > "$e" 2>/dev/null
+done
+
+# Devices: disable runtime power management (PCI incl. the NIC, and USB incl. the UPS link).
+for c in /sys/bus/pci/devices/*/power/control /sys/bus/usb/devices/*/power/control; do
+  [ -w "$c" ] && echo on > "$c"
+done
+
+# NIC power saving and interrupt batching.
+{% for nic in tuning_nic_interfaces %}
+{% if tuning_nic_eee_off %}
+ethtool --set-eee {{ nic }} eee off 2>/dev/null || true
+{% endif %}
+{% if tuning_nic_coalesce_off %}
+ethtool -C {{ nic }} rx-usecs 0 tx-usecs 0 2>/dev/null || true
+{% endif %}
+{% endfor %}
+exit 0

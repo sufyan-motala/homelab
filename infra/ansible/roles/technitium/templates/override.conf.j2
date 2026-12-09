@@ -1,0 +1,13 @@
+# Managed by ansible (roles/technitium). Adds to the installer's dns.service, does not replace it.
+[Unit]
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+{% if technitium_dotnet_server_gc %}
+# Server GC: one heap per core, built for throughput. Costs RAM, which this box has spare.
+Environment="DOTNET_gcServer=1"
+{% endif %}
+# Run ahead of everything else on the box when the CPU is contended.
+Nice={{ technitium_nice }}
+LimitNOFILE=1048576

@@ -1,0 +1,109 @@
+# Technitium DNS Server, installed natively (no Docker) with the official installer.
+# The installer: installs the ASP.NET Core runtime into /opt/dotnet, the app into /opt/technitium/dns,
+# config/data into /etc/dns, creates the `dns.service` systemd unit and points /etc/resolv.conf at 127.0.0.1.
+
+- name: Download the official installer
+  ansible.builtin.get_url:
+    url: https://download.technitium.com/dns/install.sh
+    dest: /usr/local/sbin/technitium-install.sh
+    mode: "0755"
+    force: "{{ technitium_upgrade | bool }}"
+
+- name: Drop-in directory for dns.service
+  ansible.builtin.file:
+    path: /etc/systemd/system/dns.service.d
+    state: directory
+    mode: "0755"
+
+- name: Performance overrides for dns.service
+  ansible.builtin.template:
+    src: override.conf.j2
+    dest: /etc/systemd/system/dns.service.d/override.conf
+    mode: "0644"
+  notify: Restart Technitium
+
+# Re-running the installer updates Technitium and the .NET runtime in place (settings are kept).
+- name: Install Technitium (or upgrade when technitium_upgrade=true)
+  ansible.builtin.command: sh /usr/local/sbin/technitium-install.sh
+  args:
+    creates: "{{ omit if (technitium_upgrade | bool) else '/etc/systemd/system/dns.service' }}"
+
+- name: Technitium is enabled and running
+  ansible.builtin.systemd_service:
+    name: dns.service
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Apply pending restarts now (the steps below talk to the live server)
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for the web API
+  ansible.builtin.wait_for:
+    port: 5380
+    timeout: 120
+
+# A fresh install has admin/admin. Swap it for the real password (idempotent: skipped once set).
+- name: Log in with the real admin password
+  ansible.builtin.uri:
+    url: http://127.0.0.1:5380/api/user/login
+    method: POST
+    body_format: form-urlencoded
+    body: { user: admin, pass: "{{ technitium_admin_password }}" }
+  register: technitium_login
+  no_log: true
+
+- name: Replace the default admin password
+  when: technitium_login.json.status != 'ok'
+  no_log: true
+  block:
+    - name: Log in with the default password
+      ansible.builtin.uri:
+        url: http://127.0.0.1:5380/api/user/login
+        method: POST
+        body_format: form-urlencoded
+        body: { user: admin, pass: admin }
+      register: technitium_default_login
+      failed_when: technitium_default_login.json.status != 'ok'
+
+    - name: Change the admin password
+      ansible.builtin.uri:
+        url: http://127.0.0.1:5380/api/user/changePassword
+        method: POST
+        body_format: form-urlencoded
+        body:
+          token: "{{ technitium_default_login.json.token }}"
+          pass: admin
+          newPass: "{{ technitium_admin_password }}"
+      register: technitium_pw_change
+      failed_when: technitium_pw_change.json.status != 'ok'
+      changed_when: true
+
+# All DNS settings (forwarders, cache, serve-stale...) come from one script shared by every DNS
+# server: stacks/network/technitium/configure.sh. Runs from your machine against oracle's API.
+- name: Apply DNS settings (configure.sh)
+  ansible.builtin.command:
+    cmd: "{{ playbook_dir }}/../../../stacks/network/technitium/configure.sh {{ ansible_host }}"
+  environment:
+    TECHNITIUM_ADMIN_PASSWORD: "{{ technitium_admin_password }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false # settings/set is idempotent; it reports success either way
+  no_log: true
+
+# oracle resolves through itself first; a public fallback keeps apt working if Technitium is down.
+- name: Host resolver
+  ansible.builtin.copy:
+    dest: /etc/resolv.conf
+    mode: "0644"
+    content: |
+      # Managed by ansible (roles/technitium)
+      nameserver 127.0.0.1
+      nameserver {{ technitium_fallback_resolver }}
+      options timeout:1 attempts:2
+
+- name: Smoke test (resolve through Technitium)
+  ansible.builtin.command: dig +short +time=2 +tries=1 @127.0.0.1 one.one.one.one A
+  register: technitium_dig
+  changed_when: false
+  failed_when: technitium_dig.rc != 0 or technitium_dig.stdout == ''

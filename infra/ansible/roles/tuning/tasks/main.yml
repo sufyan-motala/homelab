@@ -1,0 +1,100 @@
+- name: Install tuning tools
+  ansible.builtin.apt:
+    name:
+      - bpftune
+      - ethtool
+      - lm-sensors # `sensors`: watch temps with deep C-states off
+      - usbutils
+      - dnsutils # dig, for testing DNS
+    state: present
+
+- name: Install CPU microcode
+  ansible.builtin.apt:
+    name: "{{ 'intel-microcode' if 'GenuineIntel' in ansible_processor else 'amd64-microcode' }}"
+    state: present
+  notify: Flag reboot
+
+- name: Install Realtek NIC firmware
+  ansible.builtin.apt:
+    name: firmware-realtek
+    state: present
+  when: (ansible_facts[static_ip_interface].module | default('')) in ['r8169', 'r8125']
+  notify: Flag reboot
+
+# --- swap off ---
+- name: Turn swap off now
+  ansible.builtin.command: swapoff -a
+  when: tuning_disable_swap and ansible_swaptotal_mb > 0
+  changed_when: true
+
+- name: Remove swap from fstab
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^([^#].*\sswap\s.*)$'
+    replace: '# \1  # disabled by ansible (tuning)'
+  when: tuning_disable_swap
+
+- name: Mask swap.target so nothing re-enables swap at boot
+  ansible.builtin.systemd_service:
+    name: swap.target
+    masked: "{{ tuning_disable_swap }}"
+
+# --- kernel command line (needs reboot) ---
+- name: Kernel boot arguments
+  ansible.builtin.template:
+    src: grub-tuning.cfg.j2
+    dest: /etc/default/grub.d/90-tuning.cfg
+    mode: "0644"
+  notify:
+    - Update grub
+    - Flag reboot
+
+# --- sysctls (apply live) ---
+- name: Kernel/network sysctls
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/90-tuning.conf
+    reload: true
+  loop: "{{ tuning_sysctls | dict2items }}"
+
+# --- runtime tuning: CPU governor, NIC power saving, device runtime PM ---
+- name: Runtime tuning script
+  ansible.builtin.template:
+    src: perf-tuning.sh.j2
+    dest: /usr/local/sbin/perf-tuning.sh
+    mode: "0755"
+  notify: Restart perf-tuning
+
+- name: Runtime tuning unit
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/perf-tuning.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=CPU/NIC performance tuning (ansible: roles/tuning)
+      After=network-online.target
+      Wants=network-online.target
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=true
+      ExecStart=/usr/local/sbin/perf-tuning.sh
+
+      [Install]
+      WantedBy=multi-user.target
+  notify: Restart perf-tuning
+
+- name: Enable runtime tuning
+  ansible.builtin.systemd_service:
+    name: perf-tuning.service
+    enabled: true
+    daemon_reload: true
+
+# --- bpftune: continuously auto-tunes TCP buffers, backlog, neighbour tables ---
+# It stops managing any sysctl you set yourself, so it does not fight 90-tuning.conf.
+- name: Enable bpftune
+  ansible.builtin.systemd_service:
+    name: bpftune.service
+    enabled: true
+    state: started
