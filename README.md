@@ -260,7 +260,8 @@ stacks/                  # one dir per Komodo stack, each with compose.yaml
 │   └── homepage/        # mounted into the homepage container
 ├── mediacms/
 │   └── local_settings.py
-└── ai/                  # hermes (Hermes Agent)
+└── ai/                  # hermes (Hermes Agent), honcho, voice, usage
+    └── usage/app.py     # usage dashboard, mounted into the usage container
 scripts/
 └── sync-env.sh          # rebuilds local .env from Komodo
 .env.example             # template for .env (just the Komodo key; sync-env.sh fills the rest)
