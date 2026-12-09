@@ -60,7 +60,7 @@ Shares:
 | `appdata` | cache only | Container config (`/mnt/user/appdata/<service>`) |
 | `system` | cache only | Docker image, libvirt |
 | `data` | cache → array (mover) | Media + downloads (TRaSH-style layout) |
-| `jobs` | default | Hermes `career` profile output: tailored resumes + cover letters per job (`/mnt/jobs` in the hermes container; created/chowned 99:100 by the `jobs-init` one-shot in the ai stack). SMB: private, Sufyan R/W |
+| `jobs` | default | Hermes `career` profile output: tailored resumes + cover letters per job (`/mnt/jobs` in the hermes container; created once and chowned 99:100 on the host; the former `jobs-init` one-shot was removed because Komodo flags exited containers as unhealthy). SMB: private, Sufyan R/W |
 
 `/mnt/user/data` layout:
 

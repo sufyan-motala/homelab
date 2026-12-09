@@ -64,24 +64,10 @@ services:
     volumes:
       - /mnt/user/appdata/hermes:/opt/data
       - /mnt/user/jobs:/mnt/jobs # career profile output (tailored resumes/cover letters), SMB share \\the-ark\jobs
-    depends_on:
-      jobs-init:
-        condition: service_completed_successfully
     deploy:
       resources:
         limits:
           memory: 4G
-
-  # One-shot: make sure the jobs share exists and is owned by nobody:users (99:100) so Hermes can write to it.
-  # Docker would otherwise create the bind-mount source as root:root.
-  jobs-init:
-    image: busybox:1.37
-    container_name: jobs-init
-    restart: "no"
-    command: sh -c "mkdir -p /jobs && chown 99:100 /jobs && chmod 2775 /jobs"
-    volumes:
-      - /mnt/user/jobs:/jobs
-    network_mode: none
 
   usage:
     image: python:3-alpine
