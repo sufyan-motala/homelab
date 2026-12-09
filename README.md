@@ -2,7 +2,7 @@
 
 Infrastructure-as-code for my homelab. This repo holds the Docker Compose stacks running on **the-ark**, deployed by [Komodo](https://komo.do).
 
-> Last verified against the live server: 2026-12-07
+> Last verified against the live server: 2026-12-09
 
 ## Overview
 
@@ -79,7 +79,7 @@ Unraid plugins: Community Applications, Compose Manager, Fix Common Problems, Nv
 
 Komodo (v2.3.4, <http://192.168.1.201:9120>) runs on the-ark and is the only way stacks get deployed.
 
-- Komodo itself (core + periphery + mongo) is **not** in this repo. Its compose file is at `/mnt/user/appdata/komodo/mongo.compose.yaml` with secrets in `compose.env` alongside it.
+- Komodo itself (core + periphery + mongo) is **not** in this repo. Its compose file is at `/mnt/user/appdata/komodo/mongo.compose.yaml` with secrets in `compose.env` alongside it. Periphery's run directory `/etc/komodo` (stack checkouts, backups) is a **symlink to `/mnt/user/appdata/komodo/run`**, created by a line near the top of `/boot/config/go` (Unraid's `/etc` is RAM). This makes single-file bind mounts survive reboots: Docker autostart no longer finds an empty `/etc/komodo` and creates directories where files should be. The symlink dangles until the array starts, which is before Docker does.
 - One Komodo server (`Local`) and seven Stacks: `network`, `media`, `home`, `ops`, `mediacms`, `ai`, `ai-services` (see [Stacks](#stacks)). Each tracks `sufyan-motala/homelab@main` over HTTPS (GitHub account token stored in Komodo), with run directory `stacks/<stack>` and env file `.env`. Secrets: see [Secrets](#secrets).
 - Users: `admin` (owner) and `ai_agent`, an **admin** service user whose API key is used by AI agents, Homepage's Komodo widget and `sync-env.sh`.
 
@@ -109,7 +109,7 @@ A file mounted into a container must be added to this list, or changes to it won
 
 | Procedure | Schedule | Notes |
 | --- | --- | --- |
-| Backup Core Database | daily 01:00 | Writes to `/etc/komodo/backups`. ⚠️ On Unraid `/etc` is RAM, so **these backups are lost on reboot** |
+| Backup Core Database | daily 01:00 | Writes to `/etc/komodo/backups` (persistent, via the symlink above, i.e. `/mnt/user/appdata/komodo/run/backups`) |
 | Global Auto Update | daily 03:00 | Currently does nothing for these stacks: image polling / auto-update is off. Images update only on redeploy |
 | Rotate Server Keys | — | Komodo default |
 | docker-cleanup | Sun 04:30 (Toronto) | Prunes unused images, then build cache, in separate stages (executions in one stage run in parallel and fail with "Resource is busy"). Never volumes, containers, networks or system |
