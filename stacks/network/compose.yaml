@@ -13,7 +13,9 @@ services:
     restart: always
     networks:
       - homelab_net
-    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN} # env, not argv: the token stays out of `docker inspect` and `ps`
+    command: tunnel --no-autoupdate run
 
   wg-easy:
     image: ghcr.io/wg-easy/wg-easy:15 # pinned to v15 (:latest may still resolve to v14, which needs WG_HOST/PASSWORD_HASH); first-run setup wizard in the UI (host sufyan.ddns.net, port 51820, DNS 192.168.1.2, allowed IPs 0.0.0.0/0, ::/0)
