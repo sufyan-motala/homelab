@@ -58,6 +58,8 @@ Before pushing:
 
 After pushing, confirm with `ListStacks` that the stack is `running` with `deployed_hash` = `latest_hash` (it lags for commits that don't touch the stack, which is normal).
 
+If Homepage shows the stock "My First Group" sample, its directory bind mount went stale after a Komodo run-dir change. A redeploy or restart won't fix it; recreate just that service (`DestroyStack` then `DeployStack` with `services: [homepage]`). See the README Komodo section.
+
 Never run `docker compose up` by hand on the-ark (it creates a second compose project), and don't edit files under `/etc/komodo/stacks/` (Komodo overwrites them).
 
 ## Conventions
