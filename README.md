@@ -80,7 +80,7 @@ Unraid plugins: Community Applications, Compose Manager, Fix Common Problems, Nv
 Komodo (v2.3.4, <http://192.168.1.201:9120>) runs on the-ark and is the only way stacks get deployed.
 
 - Komodo itself (core + periphery + mongo) is **not** in this repo. Its compose file is at `/mnt/user/appdata/komodo/mongo.compose.yaml` with secrets in `compose.env` alongside it.
-- One Komodo server (`Local`) and six Stacks: `network`, `media`, `home`, `ops`, `mediacms`, `ai` (see [Stacks](#stacks)). Each tracks `sufyan-motala/homelab@main` over HTTPS (GitHub account token stored in Komodo), with run directory `stacks/<stack>` and env file `.env`. Secrets: see [Secrets](#secrets).
+- One Komodo server (`Local`) and seven Stacks: `network`, `media`, `home`, `ops`, `mediacms`, `ai`, `ai-services` (see [Stacks](#stacks)). Each tracks `sufyan-motala/homelab@main` over HTTPS (GitHub account token stored in Komodo), with run directory `stacks/<stack>` and env file `.env`. Secrets: see [Secrets](#secrets).
 - Users: `admin` (owner) and `ai_agent`, an **admin** service user whose API key is used by AI agents, Homepage's Komodo widget and `sync-env.sh`.
 
 ### Pushing to `main` deploys automatically
@@ -101,6 +101,7 @@ Komodo `config_files` (set in each Stack's config in Komodo, not in this repo):
 | media | `recyclarr.yml` | recyclarr |
 | mediacms | `local_settings.py` | mediacms |
 | ai | `usage/app.py` | usage |
+| ai-services | `searxng/settings.yml` | searxng |
 
 A file mounted into a container must be added to this list, or changes to it won't deploy. Manual deploy: **Deploy** in the Komodo UI, or the `DeployStack` API call. Komodo updates its checkout (`/etc/komodo/stacks/<stack>`) with `git checkout -f main && git pull --rebase`.
 
@@ -139,11 +140,12 @@ Real values live only in each Komodo Stack's **Environment**. Komodo writes them
 | `KOMODO_API_KEY`, `KOMODO_API_SECRET` | ops | Komodo → Settings → Users → `ai_agent` → New API Key |
 | `KRUSADER_VNC_PASSWORD` | ops | Chosen freely (Krusader web VNC) |
 | `MEDIACMS_DB_PASSWORD`, `MEDIACMS_ADMIN_PASSWORD` | mediacms | Chosen freely (Postgres password, MediaCMS `admin` login) |
-| `OPENROUTER_API_KEY` | ai | OpenRouter → Keys (set a credit limit on it) |
+| `OPENROUTER_API_KEY` | ai, ai-services | OpenRouter → Keys (set a credit limit on it) |
 | `TELEGRAM_BOT_TOKEN` | ai | Telegram → @BotFather → `/newbot` |
 | `TELEGRAM_ALLOWED_USERS` | ai | Your Telegram user ID(s), comma-separated (e.g. from @userinfobot). Not secret, but kept out of this public repo |
 | `HERMES_WEB_PASSWORD`, `HERMES_WEB_SECRET` | ai | Chosen freely (Hermes webapp `admin` login); secret = `openssl rand -base64 32` |
-| `HONCHO_DB_PASSWORD` | ai | Chosen freely (`openssl rand -hex 24`). Honcho's Postgres password, applied on first start only |
+| `HONCHO_DB_PASSWORD` | ai, ai-services | Chosen freely (`openssl rand -hex 24`). Honcho's Postgres password, applied on first start only |
+| `SEARXNG_SECRET` | ai-services | Chosen freely (`openssl rand -hex 32`). SearXNG's server secret key |
 | `HOMELAB_GITHUB_TOKEN` | ai | GitHub → Settings → Developer settings → Fine-grained tokens. Repos: `homelab`, `jarvis-vault`; permission Contents read/write. Lets Hermes push. Not named `GITHUB_TOKEN`: Hermes hides that name from its tools |
 | `GARMIN_PERSONAL_API_KEY` | ai | Garmin personal API key, used by Hermes's tools |
 
@@ -201,18 +203,14 @@ Grouped by how often they change and what a restart breaks, so routine edits nev
 
 Django overrides in `stacks/mediacms/local_settings.py`.
 
-### `ai` — AI agent
+### `ai` — Hermes Agent
+
+Kept to Hermes and its usage dashboard on purpose: redeploying `ai` restarts Hermes (and the Telegram gateway). Everything Hermes talks to is in `ai-services`, so adding or updating those never restarts it.
 
 | Service | Port | Purpose |
 | --- | --- | --- |
 | hermes | 9121 → 9120 (webapp) | [Hermes Agent](https://hermesagent.com) (Nous Research). LLM via OpenRouter; chat in the webapp (LAN, basic auth `admin`) or Telegram (allowlisted users only) |
 | usage | 9122 → 8080 | Dashboard (`stacks/ai/usage/app.py`, stdlib Python on `python:3-alpine`): Claude subscription limits (Anthropic OAuth usage endpoint, using Hermes's `.credentials.json` mounted read-only) and OpenRouter credits (`/credits`, falling back to `/key`). LAN only, no auth, cached 60s |
-| kokoro | — (internal `:8880`) | [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI) GPU text-to-speech, OpenAI-compatible. Hermes's voice (`bm_george`) |
-| speaches | — (internal `:8000`) | [Speaches](https://github.com/speaches-ai/speaches) GPU speech-to-text (faster-whisper `small.en`, preloaded), OpenAI-compatible. Models cached in `/mnt/user/appdata/speaches` |
-| honcho-api | — (internal `:8000`) | [Honcho](https://github.com/plastic-labs/honcho) memory server for Hermes. Runs DB migrations on start |
-| honcho-deriver | — | Honcho background worker: derives conclusions, summaries and dreams from conversations |
-| honcho-db | — | Postgres 15 + pgvector for Honcho, data in `/mnt/user/appdata/honcho/postgres` |
-| honcho-redis | — | Honcho cache, data in `/mnt/user/appdata/honcho/redis` |
 
 - State and config in `/mnt/user/appdata/hermes` (`config.yaml`, `.env`, `SOUL.md`, memories, skills, sessions). Hermes owns these files and migrates them on upgrade, so they are not in this repo. Change settings with `docker exec hermes hermes config set <key> <value>`.
 - Settings applied there: `model.provider openrouter` + `model.default`, `webapp.enabled/host 0.0.0.0/port 9120`, `memory.provider honcho`, and `terminal.env_passthrough` listing every key in [Secrets](#secrets) that Hermes doesn't block (below).
@@ -221,9 +219,25 @@ Django overrides in `stacks/mediacms/local_settings.py`.
 - Never run two Hermes containers on the same data directory.
 - Hermes keeps credentials it uses itself out of its terminal and `execute_code` tools, and `env_passthrough` can't override that: `HASS_TOKEN`, `OPENROUTER_API_KEY`, `TELEGRAM_BOT_TOKEN`, `GITHUB_TOKEN`/`GH_TOKEN`, `HERMES_DASHBOARD_*` and other provider/platform keys. To give its tools such a value, use another name (hence `HOMELAB_GITHUB_TOKEN`). Check a name with `docker exec hermes /opt/hermes/.venv/bin/python -c 'import terminal_backends.local_env_policy as p; print("NAME" in p._HERMES_PROVIDER_ENV_BLOCKLIST)'`.
 - Home Assistant: the `homeassistant` plugin (enabled automatically because `HASS_TOKEN` is set) gives Hermes `ha_*` tools, using `HASS_URL` from `compose.yaml`. Its event feed is off: no `watch_domains`/`watch_entities`/`watch_all` is set under `platforms.homeassistant.extra`, so no HA state change reaches the agent.
-- Honcho has no host ports and auth is off. It is reachable only from the `homelab` network (`http://honcho-api:8000`). Its LLM (`openai/gpt-5.4-mini`) and embedding (`openai/text-embedding-3-small`) calls use `OPENROUTER_API_KEY`. Hermes points at it via `/mnt/user/appdata/hermes/honcho.json` (`baseUrl`). `pg15` is pinned: a major upgrade needs a dump/restore.
-- Voice: `kokoro` and `speaches` have no host ports. Hermes reaches STT through `STT_OPENAI_BASE_URL`/`STT_OPENAI_MODEL` (compose env) and TTS through `tts.openai.base_url http://kokoro:8880/v1` + `tts.openai.voice bm_george` (set with `hermes config set`; `tts.provider openai`, `stt.provider openai`). `VOICE_TOOLS_OPENAI_KEY` is a placeholder, not a secret.
 - Hermes's reference library (Obsidian vault) is at `/mnt/user/appdata/hermes/vault`, pushed to the `sufyan-motala/jarvis-vault` repo (keep it private).
+
+### `ai-services` — services Hermes uses
+
+All internal-only (no host ports) on the `homelab` network. Redeploying this stack never restarts Hermes, but briefly interrupts its memory, voice and search.
+
+| Service | Port | Purpose |
+| --- | --- | --- |
+| kokoro | — (internal `:8880`) | [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI) GPU text-to-speech, OpenAI-compatible. Hermes's voice (`bm_george`) |
+| speaches | — (internal `:8000`) | [Speaches](https://github.com/speaches-ai/speaches) GPU speech-to-text (faster-whisper `small.en`, preloaded), OpenAI-compatible. Models cached in `/mnt/user/appdata/speaches` |
+| honcho-api | — (internal `:8000`) | [Honcho](https://github.com/plastic-labs/honcho) memory server for Hermes. Runs DB migrations on start |
+| honcho-deriver | — | Honcho background worker: derives conclusions, summaries and dreams from conversations |
+| honcho-db | — | Postgres 15 + pgvector for Honcho, data in `/mnt/user/appdata/honcho/postgres` |
+| honcho-redis | — | Honcho cache, data in `/mnt/user/appdata/honcho/redis` |
+| searxng | — (internal `:8080`) | [SearXNG](https://github.com/searxng/searxng) metasearch, JSON API at `http://searxng:8080/search?q=...&format=json`. Settings in `stacks/ai-services/searxng/settings.yml` (a Komodo `config_file`), secret from `SEARXNG_SECRET`. Hermes uses it as its `web_search` backend via `SEARXNG_URL` (compose env, `ai` stack) + `web.search_backend searxng` |
+
+- Honcho has no host ports and auth is off. It is reachable only from the `homelab` network (`http://honcho-api:8000`). Its LLM (`openai/gpt-5.4-mini`) and embedding (`openai/text-embedding-3-small`) calls use `OPENROUTER_API_KEY`. Hermes points at it via `/mnt/user/appdata/hermes/honcho.json` (`baseUrl`). `pg15` is pinned: a major upgrade needs a dump/restore.
+- Voice: `kokoro` and `speaches` have no host ports. Hermes reaches STT through `STT_OPENAI_BASE_URL`/`STT_OPENAI_MODEL` (compose env, `ai` stack) and TTS through `tts.openai.base_url http://kokoro:8880/v1` + `tts.openai.voice bm_george` (set with `hermes config set`; `tts.provider openai`, `stt.provider openai`). `VOICE_TOOLS_OPENAI_KEY` is a placeholder, not a secret.
+- New service Hermes should use? Add it here, not to `ai`.
 
 ### `komodo` (not in repo)
 
@@ -261,7 +275,8 @@ stacks/                  # one dir per Komodo stack, each with compose.yaml
 │   └── homepage/        # mounted into the homepage container
 ├── mediacms/
 │   └── local_settings.py
-└── ai/                  # hermes (Hermes Agent), honcho, voice, usage
+├── ai/                  # hermes (Hermes Agent), usage
+└── ai-services/         # honcho, voice (kokoro, speaches), searxng
     └── usage/app.py     # usage dashboard, mounted into the usage container
 scripts/
 └── sync-env.sh          # rebuilds local .env from Komodo

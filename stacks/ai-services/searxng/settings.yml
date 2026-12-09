@@ -1,0 +1,16 @@
+# SearXNG settings for Hermes (internal only). Everything not set here uses SearXNG's defaults.
+# The server secret comes from the SEARXNG_SECRET env var (Komodo).
+use_default_settings: true
+general:
+  instance_name: "the-ark search"
+  enable_metrics: false
+search:
+  safe_search: 0
+  autocomplete: ""
+  formats:
+    - html
+    - json
+server:
+  limiter: false          # no public exposure, and the bot detection would block Hermes
+  image_proxy: false
+  public_instance: false
