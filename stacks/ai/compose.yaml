@@ -1,32 +1,9 @@
-# AI stack: Hermes Agent (Nous Research). Kept apart so frequent tinkering never restarts media, DNS or HA.
+# AI stack: Hermes Agent (Nous Research) and its usage dashboard. Kept deliberately small: redeploying this stack
+# restarts Hermes (and the Telegram gateway), so everything else it uses lives in `ai-services`.
 # Hermes owns its own config: /mnt/user/appdata/hermes/config.yaml (model, webapp, env passthrough) is
 # changed with `docker exec hermes hermes config set ...`, not in this repo. Secrets come from Komodo.
-# Honcho (Plastic Labs) is Hermes's self-hosted memory backend: api + deriver worker + Postgres/pgvector + Redis.
-# It has no host ports, so only containers on the homelab network can reach it (http://honcho-api:8000).
-# Voice: kokoro (TTS) and speaches (STT) are OpenAI-compatible, internal-only servers on the shared GPU. Hermes uses them
-# through tts.openai.base_url (config.yaml) and STT_OPENAI_BASE_URL below. The 3060 Ti (8 GB) is shared with Plex and subgen, which frees its VRAM after each job.
-# Its LLM and embedding calls go to OpenRouter with the same key Hermes uses.
-
-x-honcho-env: &honcho-env
-  TZ: America/Toronto
-  DB_CONNECTION_URI: postgresql+psycopg://honcho:${HONCHO_DB_PASSWORD}@honcho-db:5432/honcho
-  CACHE_URL: redis://honcho-redis:6379/0?suppress=true
-  CACHE_ENABLED: "true"
-  AUTH_USE_AUTH: "false" # unreachable from the LAN (no host port)
-  TELEMETRY_ENABLED: "false"
-  LLM_OPENAI_API_KEY: ${OPENROUTER_API_KEY}
-  LLM_OPENAI_BASE_URL: https://openrouter.ai/api/v1
-  EMBEDDING_MODEL_CONFIG__MODEL: openai/text-embedding-3-small
-  EMBEDDING_MODEL_CONFIG__OVERRIDES__BASE_URL: https://openrouter.ai/api/v1
-  DERIVER_MODEL_CONFIG__MODEL: &honcho-model openai/gpt-5.4-mini
-  SUMMARY_MODEL_CONFIG__MODEL: *honcho-model
-  DREAM_DEDUCTION_MODEL_CONFIG__MODEL: *honcho-model
-  DREAM_INDUCTION_MODEL_CONFIG__MODEL: *honcho-model
-  DIALECTIC_LEVELS__minimal__MODEL_CONFIG__MODEL: *honcho-model
-  DIALECTIC_LEVELS__low__MODEL_CONFIG__MODEL: *honcho-model
-  DIALECTIC_LEVELS__medium__MODEL_CONFIG__MODEL: *honcho-model
-  DIALECTIC_LEVELS__high__MODEL_CONFIG__MODEL: *honcho-model
-  DIALECTIC_LEVELS__max__MODEL_CONFIG__MODEL: *honcho-model
+# Backing services (Honcho memory, Kokoro TTS, Speaches STT, SearXNG) are in stacks/ai-services and are
+# reached by container name over the shared `homelab` network (e.g. http://honcho-api:8000).
 
 networks:
   homelab_net:
@@ -61,6 +38,7 @@ services:
       VOICE_TOOLS_OPENAI_KEY: local-voice
       STT_OPENAI_BASE_URL: http://speaches:8000/v1
       STT_OPENAI_MODEL: Systran/faster-whisper-small.en
+      SEARXNG_URL: http://searxng:8080 # web_search backend (ai-services stack); also set web.search_backend searxng
     volumes:
       - /mnt/user/appdata/hermes:/opt/data
       - /mnt/user/jobs:/mnt/jobs # career profile output (tailored resumes/cover letters), SMB share \\the-ark\jobs
@@ -90,116 +68,3 @@ services:
       resources:
         limits:
           memory: 128M
-
-  kokoro:
-    image: ghcr.io/remsky/kokoro-fastapi-gpu:latest
-    container_name: kokoro
-    restart: always
-    networks:
-      - homelab_net
-    environment:
-      TZ: America/Toronto
-    # No host port: OpenAI-compatible TTS at http://kokoro:8880/v1/audio/speech (British voices: bm_george, bm_lewis, bm_daniel)
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
-
-  speaches:
-    image: ghcr.io/speaches-ai/speaches:latest-cuda
-    container_name: speaches
-    restart: always
-    user: "0:0" # the image venv lives under /home/ubuntu (not readable by 99:100); no host port, so root is contained
-    networks:
-      - homelab_net
-    environment:
-      TZ: America/Toronto
-      HF_HOME: /cache
-      HF_HUB_CACHE: /cache
-      PRELOAD_MODELS: '["Systran/faster-whisper-small.en"]'
-      STT_MODEL_TTL: "-1" # keep the model loaded so voice notes don't wait on a cold start
-    volumes:
-      - /mnt/user/appdata/speaches:/cache
-    # No host port: OpenAI-compatible STT at http://speaches:8000/v1/audio/transcriptions
-    healthcheck:
-      test: ["CMD", "curl", "--fail", "http://localhost:8000/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 120s
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
-
-  honcho-api:
-    image: ghcr.io/plastic-labs/honcho:latest
-    container_name: honcho-api
-    restart: always
-    entrypoint: ["sh", "docker/entrypoint.sh"] # runs DB migrations, then the API on :8000
-    networks:
-      - homelab_net
-    environment: *honcho-env
-    depends_on:
-      honcho-db:
-        condition: service_healthy
-      honcho-redis:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2).read()"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
-
-  honcho-deriver:
-    image: ghcr.io/plastic-labs/honcho:latest
-    container_name: honcho-deriver
-    restart: always
-    entrypoint: ["/app/.venv/bin/python", "-m", "src.deriver"] # background reasoning worker
-    networks:
-      - homelab_net
-    environment: *honcho-env
-    depends_on:
-      honcho-api:
-        condition: service_healthy
-
-  honcho-db:
-    image: pgvector/pgvector:pg15 # major-version tag: upgrades need a manual dump/restore
-    container_name: honcho-db
-    restart: always
-    networks:
-      - homelab_net
-    environment:
-      TZ: America/Toronto
-      POSTGRES_DB: honcho
-      POSTGRES_USER: honcho
-      POSTGRES_PASSWORD: ${HONCHO_DB_PASSWORD}
-      PGDATA: /var/lib/postgresql/data/pgdata
-    volumes:
-      - /mnt/user/appdata/honcho/postgres:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U honcho -d honcho"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-
-  honcho-redis:
-    image: redis:latest
-    container_name: honcho-redis
-    restart: always
-    networks:
-      - homelab_net
-    volumes:
-      - /mnt/user/appdata/honcho/redis:/data
-    healthcheck:
-      test: ["CMD-SHELL", "redis-cli ping"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
