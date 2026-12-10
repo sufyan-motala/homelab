@@ -89,3 +89,5 @@ Never touch:
 
 ## Repo pushes by routines
 Routines commit to `jarvis/*` branches. `/opt/data/scripts/gated-push.sh` (no_agent cron, every 10 min) validates (rebase onto main, YAML parse, secret scan, protected paths, size) and fast-forwards `main`, then reports with a revert line. No PRs.
+
+<!-- gated-push verified via cron -->
