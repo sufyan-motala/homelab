@@ -86,3 +86,6 @@ Never touch:
 - `/mnt/disk*`, `/mnt/cache` directly, the array, parity, or the mover. Use `/mnt/user/...`.
 - Array start/stop, disk formatting, `mdcmd`, `docker system prune`, or volume removal. Image cleanup is automated (Komodo `docker-cleanup` procedure).
 - Komodo's own stack (`/mnt/user/appdata/komodo`) or its `mongo` container.
+
+## Repo pushes by routines
+Routines commit to `jarvis/*` branches. `/opt/data/scripts/gated-push.sh` (no_agent cron, every 10 min) validates (rebase onto main, YAML parse, secret scan, protected paths, size) and fast-forwards `main`, then reports with a revert line. No PRs.
