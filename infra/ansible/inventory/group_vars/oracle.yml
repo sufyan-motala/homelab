@@ -14,6 +14,7 @@ tuning_mitigations_off: false
 tuning_nic_interfaces: ["{{ static_ip_interface }}"]
 tuning_nic_eee_off: true # Energy Efficient Ethernet off
 tuning_nic_coalesce_off: true # interrupt per packet instead of batching (best effort; not every NIC supports it)
+tuning_dns_notrack: true # bypass conntrack for UDP 53 (Docker turns conntrack on)
 tuning_sysctls:
   vm.swappiness: 0
   vm.stat_interval: 10 # fewer per-CPU housekeeping wakeups

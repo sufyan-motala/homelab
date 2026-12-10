@@ -6,6 +6,7 @@
       - lm-sensors # `sensors`: watch temps with deep C-states off
       - usbutils
       - dnsutils # dig, for testing DNS
+      - nftables # nft, for the DNS conntrack bypass
     state: present
 
 - name: Install CPU microcode

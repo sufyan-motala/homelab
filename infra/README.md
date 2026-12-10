@@ -60,6 +60,7 @@ Everything lives in `ansible/inventory/group_vars/oracle.yml`, with a comment on
 | CPU at full speed | `performance` governor + EPP (`perf-tuning.service`) | now |
 | No NIC / PCIe / USB power saving | EEE off, interrupt coalescing off, `pcie_aspm=off`, runtime PM off for all PCI/USB devices, `usbcore.autosuspend=-1` | now + reboot |
 | Fewer timer interrupts | `nowatchdog nmi_watchdog=0`, `vm.stat_interval=10` | reboot |
+| No conntrack for DNS | nftables `inet dns_notrack` table (raw priority) skips connection tracking for UDP 53, which Docker would otherwise turn on for every query. Docker's own tables are untouched | now |
 | Network stack | bigger UDP socket buffers, busy polling (50 us), wide source-port range; `bpftune` auto-tunes the rest (it leaves alone any sysctl set here) | now |
 | Technitium | native systemd unit + drop-in: .NET Server GC, `Nice=-10`, high file limit | restart |
 | Optional | `tuning_mitigations_off: true` adds `mitigations=off` (faster syscalls, weaker CPU isolation). Off by default | reboot |

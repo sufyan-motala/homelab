@@ -24,4 +24,24 @@ ethtool --set-eee {{ nic }} eee off 2>/dev/null || true
 ethtool -C {{ nic }} rx-usecs 0 tx-usecs 0 2>/dev/null || true
 {% endif %}
 {% endfor %}
+{% if tuning_dns_notrack %}
+# Skip connection tracking for DNS. Docker loads conntrack, which would otherwise track every
+# DNS query (a table insert + lookup per packet). Own table, so Docker's rules are untouched.
+nft -f - <<'EOF' || true
+table inet dns_notrack
+delete table inet dns_notrack
+table inet dns_notrack {
+  chain prerouting {
+    type filter hook prerouting priority raw; policy accept;
+    udp dport 53 notrack
+    udp sport 53 notrack
+  }
+  chain output {
+    type filter hook output priority raw; policy accept;
+    udp dport 53 notrack
+    udp sport 53 notrack
+  }
+}
+EOF
+{% endif %}
 exit 0
