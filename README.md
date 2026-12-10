@@ -134,7 +134,7 @@ Real values live only in each Komodo Stack's **Environment**. Komodo writes them
 | `SEERR_API_KEY` | ops, ai | Seerr → Settings → General → API Key |
 | `PLEX_TOKEN` | ops, ai | `PlexOnlineToken` in `/mnt/user/appdata/binhex-plex/Plex Media Server/Preferences.xml` |
 | `HASS_TOKEN` | ops | Home Assistant → Profile → Security → Long-lived access tokens |
-| `TECHNITIUM_TOKEN` | ops | Technitium → Administration → Sessions → Create Token (named `homepage`) |
+| `TECHNITIUM_TOKEN` | ops | Token on **oracle**'s Technitium (http://192.168.1.2:5380 → Administration → Sessions → Create Token, named `homepage`) |
 | `UNRAID_API_KEY` | ops, ai | Unraid → Settings → Management Access → API Keys (Viewer role) |
 | `UNIFI_API_KEY` | ops | UniFi Network → Settings → Control Plane → Integrations |
 | `KOMODO_API_KEY`, `KOMODO_API_SECRET` | ops | Komodo → Settings → Users → `ai_agent` → New API Key |

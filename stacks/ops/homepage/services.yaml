@@ -106,12 +106,11 @@
 
     - Technitium DNS:
         icon: technitium.png
-        href: http://192.168.1.201:5380
-        server: unraid
-        container: technitium
+        href: http://192.168.1.2:5380
+        description: oracle, the network's only DNS server
         widget:
           type: technitium
-          url: http://192.168.1.201:5380
+          url: http://192.168.1.2:5380
           key: "{{HOMEPAGE_VAR_TECHNITIUM_KEY}}"
           range: LastDay
           fields: ["totalQueries", "totalCached", "totalServerFailure", "totalClients"]
