@@ -21,6 +21,7 @@ services:
       - homelab_net
     ports:
       - "9121:9120" # webapp (host 9120 is Komodo)
+      - "8642:8642" # OpenAI-compatible API server (iPhone Shortcut over WireGuard; LAN/VPN only, never tunnel)
     # Every homelab key: the ai stack's Komodo Environment holds the full list (README Secrets), and Komodo
     # writes it to .env here. The agent's tools see them via terminal.env_passthrough in config.yaml.
     # Services are reachable by container name, e.g. http://sonarr:8989; Plex/Unraid/HA via 192.168.1.201.
