@@ -19,6 +19,7 @@ UDM Pro (192.168.1.1) ── gateway, UniFi Network 11.1
    │
    ├── UAP-nanoHD (192.168.1.3)
    ├── UAP-AC-LR  (192.168.1.4) ── currently offline
+   ├── oracle     (192.168.1.2) ── Debian 13, bare metal: DNS (Technitium) + NUT, in progress
    └── the-ark    (192.168.1.201) ── Unraid, all services
 ```
 
