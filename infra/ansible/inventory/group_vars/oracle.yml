@@ -1,12 +1,6 @@
 # oracle: the network's only DNS server (Technitium, native) + NUT (Docker).
 # Every knob below is explained in infra/README.md ("oracle tuning").
 
-# --- Network: static IP on the box itself, so DNS never depends on DHCP being up ---
-static_ip_address: "{{ ansible_host }}"
-static_ip_prefix: 24
-static_ip_gateway: 192.168.1.1
-static_ip_interface: "{{ ansible_default_ipv4.interface }}"
-
 # --- Performance tuning (roles/tuning) ---
 tuning_disable_swap: true
 # CPU idle: "c1" = only the shallowest sleep state (~1-2 us wake-up). "poll" = never idle at all

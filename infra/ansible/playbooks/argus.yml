@@ -1,9 +1,8 @@
 - name: Configure argus (metrics wall)
   hosts: argus
-  vars_files:
-    - ../group_vars/secrets.yml
   roles:
     - base
+    - static_ip
     - docker
     - monitoring
     - kiosk

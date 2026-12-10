@@ -1,0 +1,15 @@
+timezone: America/Toronto
+base_packages:
+  - ca-certificates
+  - curl
+  - gnupg
+  - htop
+  - jq
+  - vim
+  - unattended-upgrades
+
+# Every host sets its own static IP (roles/static_ip); DHCP pool on the UDM is .11-.200.
+static_ip_address: "{{ ansible_host }}"
+static_ip_prefix: 24
+static_ip_gateway: 192.168.1.1
+static_ip_interface: "{{ ansible_default_ipv4.interface }}"

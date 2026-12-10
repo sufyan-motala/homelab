@@ -1,4 +1,4 @@
-# Managed by ansible (infra/ansible/roles/tuning). Edit group_vars/oracle.yml, not this file.
+# Managed by ansible (infra/ansible/roles/tuning). Edit inventory/group_vars/oracle.yml, not this file.
 {% set args = [] %}
 {% if tuning_cpu_idle == 'poll' %}
 {%   set _ = args.append('idle=poll') %}

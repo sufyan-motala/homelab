@@ -1,70 +1,85 @@
 # NUT server (driver + upsd) in Docker, talking to the UPS over USB, serving port 3493 to the LAN.
 # oracle's own shutdown-on-low-battery runs natively (nut-client): a container cannot power off its host.
+# Skipped until the UPS's USB cable is plugged in (otherwise the driver crash-loops). Re-run the playbook after.
 
-- name: NUT directories
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: directory
-    mode: "0750"
-  loop:
-    - "{{ nut_dir }}"
-    - "{{ nut_dir }}/local"
+- name: Look for the UPS on USB (vendor {{ nut_vendorid }})
+  ansible.builtin.shell: grep -qix '{{ nut_vendorid }}' /sys/bus/usb/devices/*/idVendor
+  register: nut_usb
+  changed_when: false
+  failed_when: false
 
-- name: NUT users (primary = the container's own upsmon, secondary = oracle host + the-ark)
-  ansible.builtin.template:
-    src: upsd.users.j2
-    dest: "{{ nut_dir }}/local/upsd.users"
-    mode: "0600" # the container starts as root and copies it into place
-  register: nut_users_file
-  no_log: true
+- name: No UPS on USB, skipping NUT
+  ansible.builtin.debug:
+    msg: "No USB device with vendor {{ nut_vendorid }}. Plug in the UPS USB cable and re-run the playbook."
+  when: nut_usb.rc != 0
 
-- name: Password file for the container's API user
-  ansible.builtin.copy:
-    dest: "{{ nut_dir }}/api-password"
-    content: "{{ nut_primary_password }}"
-    mode: "0600"
-  register: nut_secret_file
-  no_log: true
+- name: NUT server and client
+  when: nut_usb.rc == 0
+  block:
+    - name: NUT directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0750"
+      loop:
+        - "{{ nut_dir }}"
+        - "{{ nut_dir }}/local"
 
-- name: Render compose file
-  ansible.builtin.template:
-    src: compose.yaml.j2
-    dest: "{{ nut_dir }}/compose.yaml"
-    mode: "0644"
-  register: nut_compose_file
+    - name: NUT users (primary = the container's own upsmon, secondary = oracle host + the-ark)
+      ansible.builtin.template:
+        src: upsd.users.j2
+        dest: "{{ nut_dir }}/local/upsd.users"
+        mode: "0600" # the container starts as root and copies it into place
+      register: nut_users_file
+      no_log: true
 
-- name: Start the NUT server
-  community.docker.docker_compose_v2:
-    project_src: "{{ nut_dir }}"
-    state: present
-    pull: always
-    recreate: "{{ 'always' if (nut_compose_file.changed or nut_users_file.changed or nut_secret_file.changed) else 'auto' }}"
+    - name: Password file for the container's API user
+      ansible.builtin.copy:
+        dest: "{{ nut_dir }}/api-password"
+        content: "{{ nut_primary_password }}"
+        mode: "0600"
+      register: nut_secret_file
+      no_log: true
 
-# --- native client: shuts oracle down when the UPS battery runs low ---
-- name: Install nut-client
-  ansible.builtin.apt:
-    name: nut-client
-    state: present
+    - name: Render compose file
+      ansible.builtin.template:
+        src: compose.yaml.j2
+        dest: "{{ nut_dir }}/compose.yaml"
+        mode: "0644"
+      register: nut_compose_file
 
-- name: Set NUT client mode (netclient)
-  ansible.builtin.copy:
-    dest: /etc/nut/nut.conf
-    content: "MODE=netclient\n"
-    mode: "0640"
-    group: nut
-  notify: Restart nut-monitor
+    - name: Start the NUT server
+      community.docker.docker_compose_v2:
+        project_src: "{{ nut_dir }}"
+        state: present
+        pull: always
+        recreate: "{{ 'always' if (nut_compose_file.changed or nut_users_file.changed or nut_secret_file.changed) else 'auto' }}"
 
-- name: Configure upsmon (host shutdown on low battery)
-  ansible.builtin.template:
-    src: upsmon.conf.j2
-    dest: /etc/nut/upsmon.conf
-    mode: "0640"
-    group: nut
-  notify: Restart nut-monitor
-  no_log: true
+    # --- native client: shuts oracle down when the UPS battery runs low ---
+    - name: Install nut-client
+      ansible.builtin.apt:
+        name: nut-client
+        state: present
 
-- name: Enable nut-monitor
-  ansible.builtin.systemd_service:
-    name: nut-monitor.service
-    enabled: true
-    state: started
+    - name: Set NUT client mode (netclient)
+      ansible.builtin.copy:
+        dest: /etc/nut/nut.conf
+        content: "MODE=netclient\n"
+        mode: "0640"
+        group: nut
+      notify: Restart nut-monitor
+
+    - name: Configure upsmon (host shutdown on low battery)
+      ansible.builtin.template:
+        src: upsmon.conf.j2
+        dest: /etc/nut/upsmon.conf
+        mode: "0640"
+        group: nut
+      notify: Restart nut-monitor
+      no_log: true
+
+    - name: Enable nut-monitor
+      ansible.builtin.systemd_service:
+        name: nut-monitor.service
+        enabled: true
+        state: started

@@ -7,7 +7,7 @@
 # Needs TECHNITIUM_ADMIN_PASSWORD, from the environment or the repo-root .env.
 # oracle (192.168.1.2) gets it from Ansible (infra/ansible/roles/technitium).
 #
-# Goal: lowest latency, no ad blocking.
+# Goal: lowest latency, no ad blocking. Also owns the local zone home.arpa (bottom of the file).
 # Forwarders were picked by measured latency from this network (2026-12-03):
 #   1.1.1.1 ~21ms, 8.8.8.8 ~23ms, Quad9 ~26-29ms, OpenDNS ~36ms.
 # Re-measured from the-ark 2026-12-07 (p50/p90 ms): Cloudflare 16/20, Google 17/24-36 (spikes to 76),
@@ -65,3 +65,30 @@ args=(--data-urlencode "token=$TOKEN")
 for s in "${settings[@]}"; do args+=(--data-urlencode "$s"); done
 curl -fsS -X POST "$API/settings/set" "${args[@]}" |
   python3 -c 'import sys,json; d=json.load(sys.stdin); assert d["status"]=="ok", d; print("settings applied")'
+
+# Local names: zone home.arpa (the reserved name for home networks) with one A record per server.
+# Adding a server = one line here. Records are overwritten in place, so re-running is safe.
+ZONE="home.arpa"
+records=(
+  "oracle=192.168.1.2"
+  "the-ark=192.168.1.201"
+  "argus=192.168.1.203"
+)
+
+api() { # api <path> [key=value ...]: POST, fail unless status is ok
+  local path="$1"; shift
+  local a=(--data-urlencode "token=$TOKEN")
+  for kv in "$@"; do a+=(--data-urlencode "$kv"); done
+  curl -fsS -X POST "$API/$path" "${a[@]}" |
+    python3 -c 'import sys,json; d=json.load(sys.stdin); assert d["status"]=="ok", d'
+}
+
+if ! curl -fsS -X POST "$API/zones/list" --data-urlencode "token=$TOKEN" |
+  python3 -c 'import sys,json; z=sys.argv[1]; d=json.load(sys.stdin); sys.exit(0 if any(x["name"]==z for x in d["response"]["zones"]) else 1)' "$ZONE"; then
+  api zones/create "zone=$ZONE" "type=Primary"
+  echo "zone $ZONE created"
+fi
+for r in "${records[@]}"; do
+  api zones/records/add "zone=$ZONE" "domain=${r%%=*}.$ZONE" "type=A" "ipAddress=${r#*=}" "ttl=300" "overwrite=true"
+done
+echo "records applied: ${records[*]}"

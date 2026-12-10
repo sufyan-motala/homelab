@@ -1,7 +1,5 @@
 - name: Configure oracle (DNS + NUT)
   hosts: oracle
-  vars_files:
-    - ../group_vars/secrets.yml
   roles:
     - base
     - tuning

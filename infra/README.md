@@ -2,12 +2,7 @@
 
 Host-level infrastructure as code for machines that are **not** Unraid containers. (Compose stacks for the-ark live in `../stacks/`.)
 
-| Layer | Tool | What it owns |
-| --- | --- | --- |
-| Network identity | Terraform (`terraform/`) | UniFi fixed-IP reservation + Technitium DNS A record, one per host in `var.hosts` |
-| Host config | Ansible (`ansible/`) | OS baseline, Docker, and each host's role |
-
-Bare-metal machines have no hypervisor API, so Terraform does not create them. Terraform gives each host a stable IP and a DNS name; Ansible turns a freshly installed Debian box into the finished server. Rebuilding a host = reinstall Debian, then `ansible-playbook`.
+All of it is **Ansible** (`ansible/`): it turns a freshly installed Debian box into the finished server (OS baseline, tuning, Docker, the host's role). Bare metal has no provisioning API, so there is no Terraform: each host sets its own static IP (outside the DHCP pool) and its DNS name comes from the `records` list in `stacks/network/technitium/configure.sh`. Rebuilding a host = reinstall Debian, then `ansible-playbook`.
 
 ## Hosts
 
@@ -18,22 +13,18 @@ Bare-metal machines have no hypervisor API, so Terraform does not create them. T
 
 Static IPs sit outside the DHCP pool (.11-.200).
 
+## Installing Debian on a new host
+
+Debian 13 (trixie) netinst: hostname = the host name, **static IP** from the table above (gateway `192.168.1.1`, netmask `255.255.255.0`), **leave the root password blank** (Debian then installs sudo and gives your user sudo rights). In "Software selection" untick everything except **SSH server** and **standard system utilities**. Guided partitioning is fine. Afterwards: `ssh-copy-id <user>@<ip>`, and on the box `echo '<user> ALL=(ALL) NOPASSWD:ALL' | sudo tee /etc/sudoers.d/<user>`.
+
 ## Bring up argus
 
-1. **Install Debian 13 (trixie)** on the box: minimal install + "SSH server" + "standard system utilities", no desktop. Create user `sufyan`, add your SSH public key to `~/.ssh/authorized_keys`, and give `sufyan` passwordless sudo.
-2. **Reserve the IP + DNS name**
-   ```bash
-   cd infra/terraform
-   cp terraform.tfvars.example terraform.tfvars   # gitignored: put the real MAC + tokens here
-   export TF_VAR_unifi_api_key=... TF_VAR_technitium_api_token=...
-   terraform init && terraform plan && terraform apply   # DNS records need oracle up first
-   ```
-   Reboot the box (or renew DHCP) so it picks up the reservation.
-3. **Configure it**
+1. Install Debian as above (user `sufyan`, IP 192.168.1.203).
+2. **Configure it**
    ```bash
    cd infra/ansible
    ansible-galaxy collection install -r requirements.yml
-   cp group_vars/secrets.yml.example group_vars/secrets.yml   # gitignored: set grafana_admin_password
+   cp inventory/group_vars/all/secrets.yml.example inventory/group_vars/all/secrets.yml   # gitignored: set grafana_admin_password
    ansible-playbook playbooks/argus.yml
    ```
    Re-running is safe (idempotent). Use `--check --diff` to preview.
@@ -42,34 +33,25 @@ Static IPs sit outside the DHCP pool (.11-.200).
 
 oracle replaces Technitium on the-ark as the **only** DNS server. Build and test it alongside the-ark, then cut over.
 
-**Phase 0: BIOS.** Restore on AC power loss = **Power On** (it must come back by itself after an outage). C-states off (or C1 only), ASPM off, any "energy efficient"/"eco" mode off, power profile = performance. Boot from USB for the install.
+**Phase 0: BIOS.** Restore on AC power loss = **Power On** (it must come back by itself after an outage). C-states off (or C1 only), ASPM off, any "energy efficient"/"eco" mode off, power profile = performance.
 
-**Phase 1: Debian 13 (trixie).** Minimal install with DHCP: hostname `oracle`, user `sufyan`, untick everything in "Software selection" except **SSH server** and **standard system utilities**. Guided partitioning is fine (Ansible disables the swap partition it creates). Then add your SSH key to `~/.ssh/authorized_keys` and give `sufyan` passwordless sudo.
+**Phase 1: Debian 13.** As in [Installing Debian](#installing-debian-on-a-new-host): hostname and user `oracle`, IP `192.168.1.2`.
 
-**Phase 2: IP reservation (Terraform, UniFi only).** Put oracle's real MAC in `terraform.tfvars`, then
-```bash
-cd infra/terraform
-terraform apply -target=unifi_client.host   # DNS records come in phase 3, once oracle runs Technitium
-```
-Reboot oracle; it comes up on 192.168.1.2.
-
-**Phase 3: Configure (Ansible).** Set `technitium_admin_password` and the two `nut_*_password`s in `group_vars/secrets.yml`, plug the UPS USB cable into oracle, then
+**Phase 2: Configure (Ansible).** Set `technitium_admin_password` and the two `nut_*_password`s in `inventory/group_vars/all/secrets.yml`, then
 ```bash
 cd infra/ansible
 ansible-galaxy collection install -r requirements.yml
 ansible-playbook playbooks/oracle.yml -e allow_reboot=true
 ```
-Roles: `base`, `tuning`, `static_ip`, `technitium` (official installer, then `stacks/network/technitium/configure.sh` against oracle), `docker`, `nut`. Re-runs are idempotent; preview a re-run with `--check --diff`. While oracle is the only DNS server, leave out `allow_reboot` and reboot at a quiet time; the playbook tells you when a reboot is pending.
+Roles: `base`, `tuning`, `static_ip`, `technitium` (official installer, then `stacks/network/technitium/configure.sh` against oracle: all DNS settings plus the `home.arpa` zone), `docker`, `nut` (skipped until the UPS USB cable is plugged in; re-run after). Re-runs are idempotent; preview with `--check --diff`. Once oracle is the only DNS server, leave out `allow_reboot` and reboot at a quiet time; the playbook says when a reboot is pending.
 
-**Phase 4: DNS records (Terraform, full).** In oracle's UI (http://192.168.1.2:5380) create an API token (Administration → Sessions → Create Token), export it as `TF_VAR_technitium_api_token`, then `terraform apply`. This creates the `home.arpa` zone and `oracle.home.arpa` / `argus.home.arpa`.
+**Phase 3: Test before cutover.** From your Mac: `dig @192.168.1.2 example.com`, `dig @192.168.1.2 oracle.home.arpa`; for the UPS, `docker exec nut-upsd upsc ups@localhost` on oracle.
 
-**Phase 5: Test before cutover.** From your Mac: `dig @192.168.1.2 example.com`, `dig @192.168.1.2 oracle.home.arpa`, then `upsc ups@192.168.1.2` (needs NUT client tools) or `docker exec nut-upsd upsc ups@localhost` on oracle.
-
-**Phase 6: Cutover** (separate change, not done yet): UniFi DHCP DNS → `192.168.1.2`, wg-easy DNS → `192.168.1.2`, Homepage Technitium widget → oracle, the-ark joins NUT as a client (`upsremote`), then remove `technitium` from the `network` stack.
+**Phase 4: Cutover** (separate change, ask first): UniFi DHCP DNS → `192.168.1.2`, wg-easy DNS → `192.168.1.2`, Homepage Technitium widget → oracle, the-ark joins NUT as a client (`upsremote`), then remove `technitium` from the `network` stack.
 
 ### oracle tuning
 
-Everything lives in `ansible/group_vars/oracle.yml`, with a comment on each knob.
+Everything lives in `ansible/inventory/group_vars/oracle.yml`, with a comment on each knob.
 
 | What | How | Applied |
 | --- | --- | --- |
@@ -82,7 +64,7 @@ Everything lives in `ansible/group_vars/oracle.yml`, with a comment on each knob
 | Technitium | native systemd unit + drop-in: .NET Server GC, `Nice=-10`, high file limit | restart |
 | Optional | `tuning_mitigations_off: true` adds `mitigations=off` (faster syscalls, weaker CPU isolation). Off by default | reboot |
 
-oracle's own `/etc/resolv.conf` is `127.0.0.1` then `1.1.1.1`, so it can still reach apt if Technitium is down. Its address is set statically on the box (same as the UniFi reservation), so DNS doesn't depend on the UDM's DHCP after a power cut.
+oracle's own `/etc/resolv.conf` is `127.0.0.1` then `1.1.1.1`, so it can still reach apt if Technitium is down. Its address is static on the box, so DNS doesn't depend on the UDM's DHCP after a power cut.
 
 ### NUT
 
@@ -90,8 +72,8 @@ oracle's own `/etc/resolv.conf` is `127.0.0.1` then `1.1.1.1`, so it can still r
 
 ## Secrets and the public repo
 
-This repo is public. `terraform.tfvars`, `*.tfstate*`, and `group_vars/secrets.yml` are gitignored. MAC addresses live only in `terraform.tfvars`. Passwords (Technitium admin, NUT) live only in `group_vars/secrets.yml`. Terraform state is local and contains secrets: back it up privately, do not commit it.
+This repo is public. `inventory/group_vars/all/secrets.yml` is gitignored and holds every password (Grafana, Technitium admin, NUT). Back it up privately; never commit it.
 
 ## Grafana dashboards (later)
 
-Provisioning is already wired: drop dashboard JSON into `ansible/roles/monitoring/files/dashboards/` and re-run the playbook. Prometheus scrapes argus itself; add the-ark and oracle to `prometheus_scrape_targets` in `ansible/group_vars/argus.yml` once their exporters exist.
+Provisioning is already wired: drop dashboard JSON into `ansible/roles/monitoring/files/dashboards/` and re-run the playbook. Prometheus scrapes argus itself; add the-ark and oracle to `prometheus_scrape_targets` in `ansible/inventory/group_vars/argus.yml` once their exporters exist.
