@@ -76,9 +76,9 @@ Never run `docker compose up` by hand on the-ark (it creates a second compose pr
 
 ## Safety rules on the-ark
 
-Read-only inspection (`docker ps`, `docker logs`, `cat`, `df`, `nvidia-smi`, Komodo `read`) is fine. **Ask the user before** anything that changes state: deploying, restarting or removing containers, Komodo `execute`/`write` calls, editing files, or changing Unraid or UDM settings. Komodo admin access does not change this.
+Read-only inspection (`docker ps`, `docker logs`, `cat`, `df`, `nvidia-smi`, Komodo `read`) is fine. Changing state (deploying, restarting containers, Komodo `execute`/`write`, editing files, Unraid/UDM settings) is allowed when you are confident it is safe and reversible: act, verify, then tell the user what you did and how to undo it. **Ask first only** for irreversible or off-limits work: deleting data/media, array/disk operations, secrets, money.
 
-⚠️ Technitium is the **only DNS server for the whole network**. Restarting Docker, the `technitium` container (any `network` redeploy), or the-ark takes DNS down for every device. Warn the user first.
+⚠️ Technitium is the **only DNS server for the whole network**. Restarting Docker, the `technitium` container (any `network` redeploy), or the-ark takes DNS down for every device. Do DNS-affecting work at a quiet hour, verify recovery, and tell the user afterwards.
 
 Never touch:
 
