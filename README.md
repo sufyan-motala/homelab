@@ -210,11 +210,11 @@ Kept to Hermes and its usage dashboard on purpose: redeploying `ai` restarts Her
 
 | Service | Port | Purpose |
 | --- | --- | --- |
-| hermes | 9121 → 9120 (webapp) | [Hermes Agent](https://hermesagent.com) (Nous Research). LLM via OpenRouter; chat in the webapp (LAN, basic auth `admin`) or Telegram (allowlisted users only) |
+| hermes | 9121 → 9120 (webapp) | [Hermes Agent](https://hermesagent.com) (Nous Research). LLM via the Claude subscription (OpenRouter is fallback only); chat in the webapp (LAN, basic auth `admin`) or Telegram (allowlisted users only) |
 | usage | 9122 → 8080 | Dashboard (`stacks/ai/usage/app.py`, stdlib Python on `python:3-alpine`): Claude subscription limits (Anthropic OAuth usage endpoint, using Hermes's `.credentials.json` mounted read-only) and OpenRouter credits (`/credits`, falling back to `/key`). LAN only, no auth, cached 60s |
 
 - State and config in `/mnt/user/appdata/hermes` (`config.yaml`, `.env`, `SOUL.md`, memories, skills, sessions). Hermes owns these files and migrates them on upgrade, so they are not in this repo. Change settings with `docker exec hermes hermes config set <key> <value>`.
-- Settings applied there: `model.provider openrouter` + `model.default`, `webapp.enabled/host 0.0.0.0/port 9120`, `memory.provider honcho`, and `terminal.env_passthrough` listing every key in [Secrets](#secrets) that Hermes doesn't block (below).
+- Settings applied there: `model.provider claude-subscription-directsdk-experimental` + `model.default sonnet` (`fallback_providers`: OpenRouter `anthropic/claude-sonnet-5.5`; every `auxiliary.*` task pinned to the subscription), `webapp.enabled/host 0.0.0.0/port 9120`, `memory.provider honcho`, and `terminal.env_passthrough` listing every key in [Secrets](#secrets) that Hermes doesn't block (below).
 - **The `ai` stack's Komodo Environment is the master list: it holds every key in [Secrets](#secrets)**, and `hermes` loads them all (`env_file: .env`). When you add a secret anywhere, add it to `ai` too, then redeploy `ai` and append it to `terminal.env_passthrough`. Its tools run inside its own container (no Docker socket, no `/mnt/user` mount), but the keys include Komodo admin, Home Assistant, UniFi, Technitium admin and the Cloudflare tunnel token, so Hermes can manage the whole lab through their APIs.
 - ⚠️ `HOMELAB_GITHUB_TOKEN` lets Hermes push to this repo's `main`, which Komodo deploys automatically. So Hermes (or anyone who reaches it through Telegram or the webapp) can deploy any container, which amounts to root on the-ark, and can take DNS down. Chosen deliberately; to undo it, scope the token to `jarvis-vault` only.
 - Never run two Hermes containers on the same data directory.

@@ -1,7 +1,7 @@
 # AI services stack: everything Hermes talks to, split from `ai` so adding or updating one of these never
 # restarts Hermes. All services are internal-only (no host ports) on the shared `homelab` network.
 # Honcho (Plastic Labs) is Hermes's self-hosted memory backend: api + deriver worker + Postgres/pgvector + Redis
-# (http://honcho-api:8000). Its LLM and embedding calls go to OpenRouter with the same key Hermes uses.
+# (http://honcho-api:8000). Its LLM and embedding calls go to OpenRouter (the Claude subscription cannot serve Honcho: no HTTP API, no embeddings).
 # Voice: kokoro (TTS) and speaches (STT) are OpenAI-compatible servers on the shared GPU. The 3060 Ti (8 GB) is
 # shared with Plex and subgen, which frees its VRAM after each job.
 # SearXNG is Hermes's web-search backend (Hermes: SEARXNG_URL=http://searxng:8080).
