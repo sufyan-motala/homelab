@@ -91,6 +91,8 @@ services:
       OLLAMA_KEEP_ALIVE: 5m # unload the model after 5 idle minutes so the shared GPU's VRAM is freed
       OLLAMA_MAX_LOADED_MODELS: "1"
       OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_FLASH_ATTENTION: "1" # required for a quantised KV cache
+      OLLAMA_KV_CACHE_TYPE: q8_0 # halves KV-cache memory vs f16 (less RAM spill / VRAM use)
     volumes:
       - /mnt/user/appdata/ollama:/root/.ollama
     # No host port, no tunnel route: local LLM at http://ollama:11434 (private data never leaves the LAN)
