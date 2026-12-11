@@ -230,6 +230,7 @@ All internal-only (no host ports) on the `homelab` network. Redeploying this sta
 | --- | --- | --- |
 | kokoro | — (internal `:8880`) | [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI) GPU text-to-speech, OpenAI-compatible. Hermes's voice (`bm_george`) |
 | speaches | — (internal `:8000`) | [Speaches](https://github.com/speaches-ai/speaches) GPU speech-to-text (faster-whisper `small.en`, preloaded), OpenAI-compatible. Models cached in `/mnt/user/appdata/speaches` |
+| ollama | — (internal `:11434`) | [Ollama](https://ollama.com) local LLM on the shared GPU, pinned `0.40.21`, for private-data jobs (e.g. `qwen3:8b`); no host port or tunnel route. `KEEP_ALIVE=5m` frees VRAM when idle. Models in `/mnt/user/appdata/ollama` |
 | honcho-api | — (internal `:8000`) | [Honcho](https://github.com/plastic-labs/honcho) memory server for Hermes. Runs DB migrations on start |
 | honcho-deriver | — | Honcho background worker: derives conclusions, summaries and dreams from conversations |
 | honcho-db | — | Postgres 15 + pgvector for Honcho, data in `/mnt/user/appdata/honcho/postgres` |
@@ -277,7 +278,7 @@ stacks/                  # one dir per Komodo stack, each with compose.yaml
 ├── mediacms/
 │   └── local_settings.py
 ├── ai/                  # hermes (Hermes Agent), usage
-└── ai-services/         # honcho, voice (kokoro, speaches), searxng
+└── ai-services/         # honcho, voice (kokoro, speaches), ollama, searxng
     └── usage/app.py     # usage dashboard, mounted into the usage container
 scripts/
 └── sync-env.sh          # rebuilds local .env from Komodo
