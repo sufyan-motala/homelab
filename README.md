@@ -14,11 +14,12 @@ Internet
    │
 UDM Pro (192.168.1.1) ── gateway, UniFi Network 11.1
    │   Network: "Default" 192.168.1.0/24, VLAN 1 (no other VLANs), IPv6 disabled
-   │   DHCP: .11–.200, DNS handed out = 192.168.1.201 (Technitium) only
+   │   DHCP: .11–.200 (infra devices use static IPs below .11: .2 oracle, .3/.4 APs, .5 switch), DNS handed out = 192.168.1.201 (Technitium) only
    │   Wi-Fi: main SSID + IoT SSID, both on Default
    │
+   ├── USW-24-G2  (192.168.1.5) ── 24-port switch, static IP (uplink on port 24)
    ├── UAP-nanoHD (192.168.1.3)
-   ├── UAP-AC-LR  (192.168.1.4) ── currently offline
+   ├── UAP-AC-LR  (192.168.1.4)
    ├── oracle     (192.168.1.2) ── Debian 13, bare metal: DNS (Technitium) + NUT, in progress
    └── the-ark    (192.168.1.201) ── Unraid, all services
 ```
