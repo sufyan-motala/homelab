@@ -4,7 +4,7 @@ Guidance for AI agents (Claude Code, Codex, etc.) working in this repo.
 
 ## What this repo is
 
-Infrastructure-as-code for a personal homelab: the-ark (Unraid, all services) plus **oracle** (Debian, DNS/NUT, in progress) and **argus** (monitoring), the latter two built with Ansible in `infra/`. Docker Compose stacks in `stacks/<name>/` are deployed to **the-ark** (Unraid, 192.168.1.201) by **Komodo**, which clones this repo from GitHub. The network is a **UniFi UDM Pro** (192.168.1.1). `README.md` describes the current setup in full. Read it first.
+Infrastructure-as-code for a personal homelab: the-ark (Unraid, all services) plus **oracle** (Debian, 192.168.1.2: the network's DNS + NUT) and **argus** (monitoring), the latter two built with Ansible in `infra/`. Docker Compose stacks in `stacks/<name>/` are deployed to **the-ark** (Unraid, 192.168.1.201) by **Komodo**, which clones this repo from GitHub. The network is a **UniFi UDM Pro** (192.168.1.1). `README.md` describes the current setup in full. Read it first.
 
 **Keep `README.md` and `AGENTS.md` true.** When you change a stack, service, port, path, network, share, secret or deployment process, or find the live setup differs from the docs, update them in the same change. Update "Last verified" in `README.md` when you re-check it against the server.
 
@@ -21,7 +21,7 @@ Infrastructure-as-code for a personal homelab: the-ark (Unraid, all services) pl
 | UDM Pro | UniFi Network Integration API, header `X-API-KEY: $UNIFI_API_KEY` |
 | Home Assistant | <http://192.168.1.201:8123>. REST API, `Authorization: Bearer $HASS_TOKEN` |
 | Plex | <http://192.168.1.201:32400>, `?X-Plex-Token=$PLEX_TOKEN` |
-| Technitium DNS | <http://192.168.1.201:5380>, user `admin`, password `$TECHNITIUM_ADMIN_PASSWORD` |
+| Technitium DNS (on oracle) | <http://192.168.1.2:5380>, user `admin`, password `$TECHNITIUM_ADMIN_PASSWORD` |
 | Sonarr / Radarr | `:8989/api/v3` / `:7878/api/v3`, header `X-Api-Key` (`SONARR_API_KEY` / `RADARR_API_KEY`) |
 | Prowlarr | `:9696/api/v1`, header `X-Api-Key` (`PROWLARR_API_KEY`) |
 | Bazarr | `:6767/api`, header `X-API-KEY` (`BAZARR_API_KEY`). DB (read-only): `sqlite3 -readonly /mnt/user/appdata/bazarr/db/bazarr.db` on the-ark |
@@ -71,14 +71,14 @@ Never run `docker compose up` by hand on the-ark (it creates a second compose pr
 - `PUID=99`, `PGID=100`, `TZ=America/Toronto` (the `x-common-env` anchor in `media`). GPU: `deploy.resources.reservations.devices` with `driver: nvidia`.
 - Use `:latest` (or the rolling equivalent). Don't pin or suggest pinning; the owner wants updates on redeploy. Exception: major-version tags that need manual migration (e.g. `postgres:15-alpine`).
 - Adding a service: also add it to `stacks/ops/homepage/services.yaml` and the README tables.
-- Technitium settings: edit and re-run `stacks/network/technitium/configure.sh`, never the web UI. Use the same script for any future DNS server.
+- Technitium settings: edit and re-run `stacks/network/technitium/configure.sh`, never the web UI. It targets oracle (`192.168.1.2`); pass the host as the first argument.
 - Public exposure only via the Cloudflare Tunnel (routes in the Cloudflare dashboard, pointing at host ports), never UDM port forwards.
 
 ## Safety rules on the-ark
 
 Read-only inspection (`docker ps`, `docker logs`, `cat`, `df`, `nvidia-smi`, Komodo `read`) is fine. Changing state (deploying, restarting containers, Komodo `execute`/`write`, editing files, Unraid/UDM settings) is allowed when you are confident it is safe and reversible: act, verify, then tell the user what you did and how to undo it. **Ask first only** for irreversible or off-limits work: deleting data/media, array/disk operations, secrets, money.
 
-⚠️ Technitium is the **only DNS server for the whole network**. Restarting Docker, the `technitium` container (any `network` redeploy), or the-ark takes DNS down for every device. Do DNS-affecting work at a quiet hour, verify recovery, and tell the user afterwards.
+⚠️ Technitium on **oracle** is the **only DNS server for the whole network**. Rebooting oracle or restarting its `dns` service takes DNS down for every device; the-ark's own stacks no longer affect DNS. Do DNS-affecting work at a quiet hour, verify recovery, and tell the user afterwards.
 
 Never touch:
 

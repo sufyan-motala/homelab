@@ -14,13 +14,13 @@ Internet
    │
 UDM Pro (192.168.1.1) ── gateway, UniFi Network 11.1
    │   Network: "Default" 192.168.1.0/24, VLAN 1 (no other VLANs), IPv6 disabled
-   │   DHCP: .11–.200 (infra devices use static IPs below .11: .2 oracle, .3/.4 APs, .5 switch), DNS handed out = 192.168.1.201 (Technitium) only
+   │   DHCP: .11–.200 (infra devices use static IPs below .11: .2 oracle, .3/.4 APs, .5 switch), DNS handed out = 192.168.1.2 (oracle's Technitium) only
    │   Wi-Fi: main SSID + IoT SSID, both on Default
    │
    ├── USW-24-G2  (192.168.1.5) ── 24-port switch, static IP (uplink on port 24)
    ├── UAP-nanoHD (192.168.1.3)
    ├── UAP-AC-LR  (192.168.1.4)
-   ├── oracle     (192.168.1.2) ── Debian 13, bare metal: DNS (Technitium) + NUT, in progress
+   ├── oracle     (192.168.1.2) ── Debian 13, bare metal: the network's DNS (Technitium, native) + NUT
    └── the-ark    (192.168.1.201) ── Unraid, all services
 ```
 
@@ -28,13 +28,13 @@ UDM Pro (192.168.1.1) ── gateway, UniFi Network 11.1
 
 | Component | Setting |
 | --- | --- |
-| Clients | Get **`192.168.1.201` (Technitium on the-ark) as their only DNS server** via UDM DHCP |
-| Technitium | Forwards over UDP to Cloudflare + Google (all four addresses raced on every miss), big cache (min TTL 300s) with prefetch and instant serve-stale, no blocking, no local DNSSEC. All settings in `stacks/network/technitium/configure.sh` |
+| Clients | Get **`192.168.1.2` (Technitium on oracle) as their only DNS server** via UDM DHCP |
+| Technitium (oracle) | Forwards over UDP to Cloudflare + Google (all four addresses raced on every miss), big cache (min TTL 300s) with prefetch and instant serve-stale, no blocking, no local DNSSEC. All settings in `stacks/network/technitium/configure.sh` |
 | UDM Pro | Upstream (WAN) DNS `1.1.1.1` / `8.8.8.8`. Only used by the UDM itself |
 | the-ark host | Uses `192.168.1.1` (static, in Unraid network settings). Keep it that way, so the-ark can resolve while Docker is down |
 | IPv6 | Disabled on the Default network, so clients can't bypass Technitium via the UDM's IPv6 DNS |
 
-⚠️ **There is deliberately no fallback DNS server.** If Technitium or the-ark is down (reboot, Docker restart, array stop, Unraid identity/network changes), **the whole network loses DNS** until it's back. Emergency fix: in UniFi, set **Settings → Networks → Default → DHCP → DNS Server** back to Auto. Plan: **oracle** (192.168.1.2, bare metal, Technitium native) replaces Technitium on the-ark as the only DNS server, with the same settings from `configure.sh`. Built with Ansible; bring-up and cutover steps in [infra/README.md](infra/README.md#bring-up-oracle). Local names (`<host>.home.arpa`) are the `records` list in `configure.sh`.
+⚠️ **There is deliberately no fallback DNS server.** If **oracle** is down (reboot, power loss, Technitium restart), **the whole network loses DNS** until it's back. Emergency fix: in UniFi, set **Settings → Networks → Default → DHCP → DNS Server** to a public resolver (e.g. `1.1.1.1`) or Auto. The-ark itself resolves via the UDM (`192.168.1.1`), so its containers keep working either way. Oracle is built with Ansible; bring-up steps in [infra/README.md](infra/README.md#bring-up-oracle). Local names (`<host>.home.arpa`) are the `records` list in `configure.sh`. Technitium used to run on the-ark; it was removed on 2026-12-11 after the LAN moved to oracle.
 
 ## the-ark
 
@@ -126,7 +126,7 @@ Real values live only in each Komodo Stack's **Environment**. Komodo writes them
 
 | Key | Stack(s) | Where the value comes from |
 | --- | --- | --- |
-| `TECHNITIUM_ADMIN_PASSWORD` | network | Technitium admin password (applied on first start only; `configure.sh` logs in with it) |
+| `TECHNITIUM_ADMIN_PASSWORD` | ai | Admin password of oracle's Technitium (`configure.sh` and Ansible log in with it; no stack deploys it) |
 | `CLOUDFLARE_TUNNEL_TOKEN` | network | Cloudflare Zero Trust → Networks → Tunnels → the tunnel → token |
 | `SONARR_API_KEY`, `RADARR_API_KEY` | media, ops, ai | Sonarr / Radarr → Settings → General → API Key (recyclarr reads them via `!env_var` in `recyclarr.yml`) |
 | `RECYCLARR_API_KEY` | media | Recyclarr's own key for its built-in API (port 7982 inside the container). Not a Sonarr/Radarr key |
@@ -161,9 +161,8 @@ Grouped by how often they change and what a restart breaks, so routine edits nev
 
 | Service | Port | Purpose |
 | --- | --- | --- |
-| technitium | 53 tcp/udp, 5380 UI (host network) | **The network's only DNS server.** Setup in [DNS](#dns) |
 | cloudflared | — | Cloudflare Tunnel for public hostnames |
-| wg-easy | 51820/udp, 51821 UI | WireGuard VPN, full tunnel with DNS via Technitium. State in `/mnt/user/appdata/wg-easy`. See [WireGuard](#wireguard) |
+| wg-easy | 51820/udp, 51821 UI | WireGuard VPN, full tunnel; clients use oracle (`192.168.1.2`) for DNS. State in `/mnt/user/appdata/wg-easy`. See [WireGuard](#wireguard) |
 
 ### `media` — Plex, the *arrs, downloads
 
@@ -263,14 +262,14 @@ The only UDM Pro port forward is WireGuard (below). Nothing else is port-forward
 
 WireGuard is UDP, so it can't use the Cloudflare Tunnel. It is the one exception to "no UDM port forwards": **UDP 51820 → 192.168.1.201:51820** on the UDM Pro (set manually in UniFi). Clients connect to `sufyan.ddns.net`, which must track the WAN IP (DDNS). The wg-easy UI (`:51821`, plain HTTP) is LAN only; never forward or tunnel it.
 
-First start (image `wg-easy:15`, a major-version pin like `pg15`) shows a setup wizard: create the admin account, then under Admin → Config set Host `sufyan.ddns.net`, Port `51820`, and under Admin → Interface/Defaults set DNS `192.168.1.201` and Allowed IPs `0.0.0.0/0, ::/0` (full tunnel). Clients, keys and settings live in `/mnt/user/appdata/wg-easy` (back it up; it holds private keys).
+First start (image `wg-easy:15`, a major-version pin like `pg15`) shows a setup wizard: create the admin account, then under Admin → Config set Host `sufyan.ddns.net`, Port `51820`, and under Admin → Interface/Defaults set DNS `192.168.1.2` and Allowed IPs `0.0.0.0/0, ::/0` (full tunnel). Clients, keys and settings live in `/mnt/user/appdata/wg-easy` (back it up; it holds private keys).
 
 ## Repo layout
 
 ```text
 stacks/                  # one dir per Komodo stack, each with compose.yaml
-├── network/             # technitium, cloudflared, wg-easy; creates the `homelab` network
-│   └── technitium/      # configure.sh: applies DNS settings via API
+├── network/             # cloudflared, wg-easy; creates the `homelab` network
+│   └── technitium/      # configure.sh: applies DNS settings to oracle's Technitium via API (run by Ansible)
 ├── media/               # plex, *arrs, sabnzbd, seerr, tautulli
 │   └── recyclarr.yml
 ├── home/                # homeassistant, scrypted
