@@ -8,6 +8,7 @@ COST = os.environ.get("COST_FILE", "/export/cost.json")
 TTL = 60
 _cache = {"t": 0, "data": None}
 _lock = threading.Lock()
+_fx = {"t": 0, "rate": 1.38, "date": "fallback"}
 
 
 def get(url, headers):
@@ -67,10 +68,21 @@ def cost():
         return {"error": f"{type(e).__name__}: {e}"}
 
 
+def fx():
+    """USD->CAD, cached 12h; falls back to the last good rate (or a rough default)."""
+    if time.time() - _fx["t"] > 43200:
+        try:
+            r = get("https://api.frankfurter.app/latest?from=USD&to=CAD", {"User-Agent": "usage-dashboard"})
+            _fx.update(rate=r["rates"]["CAD"], date=r["date"], t=time.time())
+        except Exception:
+            _fx["t"] = time.time() - 43200 + 600  # retry in 10 min
+    return {"rate": _fx["rate"], "date": _fx["date"]}
+
+
 def snapshot():
     with _lock:
         if time.time() - _cache["t"] > TTL or not _cache["data"]:
-            _cache["data"] = {"claude": claude(), "openrouter": openrouter(), "cost": cost(), "fetched": time.time()}
+            _cache["data"] = {"claude": claude(), "openrouter": openrouter(), "cost": cost(), "fx": fx(), "fetched": time.time()}
             _cache["t"] = time.time()
         return _cache["data"]
 
@@ -89,22 +101,21 @@ h1{font-size:24px;font-weight:600;letter-spacing:-.02em;margin:0 0 4px}.sub{colo
 .bar{height:8px;background:var(--track);border-radius:999px;overflow:hidden}.fill{height:100%;background:var(--fg);border-radius:999px;transition:width .4s}
 .fill.warn{background:#f59e0b}.fill.crit{background:#ef4444}.big{font-size:30px;font-weight:600;letter-spacing:-.02em}
 .err{color:#f87171;font-size:13px}.foot{color:var(--muted);font-size:12px;text-align:center;margin-top:20px}
-</style><main><h1>Usage</h1><p class=sub>Claude limits and OpenRouter credits</p><div id=app></div><p class=foot id=foot></p></main>
+</style><main><h1>Usage</h1><p class=sub>Claude limits and OpenRouter credits · CAD</p><div id=app></div><p class=foot id=foot></p></main>
 <script>
-const $=s=>document.querySelector(s),usd=n=>n==null?'—':'$'+Number(n).toFixed(2);
+const $=s=>document.querySelector(s),FX=1,usd=n=>n==null?'—':'C$'+(Number(n)*FX).toFixed(2);
 const rel=iso=>{if(!iso)return'';let s=(new Date(iso)-Date.now())/1000;if(s<=0)return'resetting';
 let d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return'resets in '+(d?d+'d ':'')+(h?h+'h ':'')+(!d?m+'m':'')};
 const bar=p=>`<div class=bar><div class="fill ${p>=90?'crit':p>=75?'warn':''}" style="width:${Math.min(100,p)}%"></div></div>`;
 function row(l,r,p,sub){return`<div class=row><div class=top><span>${l}</span><span class=m>${r}</span></div>${bar(p)}${sub?`<div class=m style="margin-top:6px">${sub}</div>`:''}</div>`}
-async function load(){const d=await (await fetch('api/usage')).json();const c=d.claude,o=d.openrouter,k2=d.cost;let h='';
+async function load(){const d=await (await fetch('api/usage')).json();FX=d.fx.rate;const c=d.claude,o=d.openrouter,k2=d.cost;let h='';
 h+=`<section class=card><h2>Claude<span class=badge>${c.plan||'—'}</span></h2><p class=desc>Subscription usage limits</p>`;
 h+=c.error?`<div class=err>${c.error}</div>`:c.limits.map(l=>row(l.label,Math.round(l.percent)+'% used',l.percent,rel(l.resets_at))).join('');h+='</section>';
-h+=`<section class=card><h2>Claude API-equivalent cost</h2><p class=desc>What this usage would cost at list API prices (estimate)</p>`;
+h+=`<section class=card><h2>Claude API-equivalent cost</h2><p class=desc>Claude account usage priced at list API rates (estimate, excludes OpenRouter)</p>`;
 if(!k2||k2.error)h+=`<div class=err>${k2?k2.error:'no data'}</div>`;else{const s=k2.routes.subscription,w=s?s.windows:{};
-h+=`<div class=big>${usd(w.week)}</div><div class=m style="margin-bottom:12px">last 7 days on subscription · saved vs paying per token</div>`+
+h+=`<div class=big>${usd(w.week)}</div><div class=m style="margin-bottom:12px">last 7 days · what your Claude subscription usage would cost on the API</div>`+
 `<div class=m>Today ${usd(w.today)} · 30 days ${usd(w.month)} · All time ${usd(w.all)}</div>`;
 if(s){const t=Object.values(s.models).reduce((a,m)=>a+m.cost,0)||1;h+='<div style="height:16px"></div>'+Object.entries(s.models).sort((a,b)=>b[1].cost-a[1].cost).map(([n,m])=>row(n,`${usd(m.cost)} · ${m.calls} calls`,m.cost/t*100)).join('')}
-if(k2.routes.openrouter)h+=`<div class=m style="margin-top:12px">Claude via OpenRouter (actually billed): ${usd(k2.routes.openrouter.windows.all)} all time</div>`;
 h+=`<div class=m style="margin-top:6px">Updated ${new Date(k2.generated*1000).toLocaleTimeString()}</div>`}
 h+='</section>';
 h+=`<section class=card><h2>OpenRouter</h2><p class=desc>Credits</p>`;
@@ -114,7 +125,7 @@ if(o.key){const k=o.key;h+=(o.account?'<div style="height:16px"></div>':'');
 if(k.limit!=null)h+=(o.account?'':`<div class=big>${usd(k.left)}</div><div class=m style="margin-bottom:12px">left on this key</div>`)+row('Key limit',`${usd(k.used)} / ${usd(k.limit)}`,k.used/k.limit*100);
 else h+=(o.account?'':`<div class=big>${usd(k.used)}</div><div class=m style="margin-bottom:12px">used by this key (no limit set)</div>`);
 h+=`<div class=m style="margin-top:12px">Today ${usd(k.daily)} · Week ${usd(k.weekly)} · Month ${usd(k.monthly)}</div>`}
-h+='</section>';$('#app').innerHTML=h;$('#foot').textContent='Updated '+new Date(d.fetched*1000).toLocaleTimeString()}
+h+='</section>';$('#app').innerHTML=h;$('#foot').textContent='Updated '+new Date(d.fetched*1000).toLocaleTimeString()+' · USD→CAD '+FX.toFixed(4)+' ('+d.fx.date+')'}
 load().catch(e=>$('#app').textContent=e);setInterval(()=>load().catch(()=>{}),60000);
 </script></html>"""
 
