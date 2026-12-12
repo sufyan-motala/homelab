@@ -193,6 +193,9 @@ Grouped by how often they change and what a restart breaks, so routine edits nev
 | homepage | 3000 | Dashboard. Config in `stacks/ops/homepage/`. Includes Plex, Tautulli, Home Assistant, Technitium, Unraid, UniFi and Komodo widgets. No bookmarks or search |
 | scrutiny | 8082 → 8080 | Disk SMART monitoring |
 | binhex-krusader | 6080 | Web file manager (`/mnt/user` → `/media`) |
+| node-exporter | 9100 (host network) | Host metrics for argus's Prometheus |
+| cadvisor | 9338 → 8080 | Per-container CPU/RAM/network for argus's Prometheus |
+| nvidia-gpu-exporter | 9835 | RTX 3060 Ti metrics (NVML, `utility` capability only) for argus's Prometheus |
 
 ### `mediacms` — video hosting
 

@@ -51,6 +51,56 @@ services:
       - /run/udev:/run/udev:ro
       - /dev/disk:/dev/disk:ro
 
+  # Metrics exporters for argus's Prometheus (infra/ansible, host 192.168.1.203). LAN only, read-only.
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:latest
+    container_name: node-exporter
+    restart: always
+    network_mode: host # host network counters; listens on :9100
+    pid: host
+    command:
+      - --path.rootfs=/host
+      # tmpfs is Unraid's RAM root; overlay/nsfs are Docker internals
+      - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|erofs|sysfs|tracefs|tmpfs|rootfs)$
+    volumes:
+      - /:/host:ro,rslave
+
+  cadvisor:
+    image: ghcr.io/google/cadvisor:latest
+    container_name: cadvisor
+    restart: always
+    privileged: true
+    devices:
+      - /dev/kmsg
+    ports:
+      - "9338:8080"
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=30s
+      - --store_container_labels=false
+      - --disable_metrics=advtcp,cpu_topology,cpuset,disk,diskIO,hugetlb,memory_numa,percpu,process,referenced_memory,resctrl,sched,tcp,udp
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+
+  nvidia-gpu-exporter:
+    image: utkuozdemir/nvidia_gpu_exporter:latest
+    container_name: nvidia-gpu-exporter
+    restart: always
+    ports:
+      - "9835:9835"
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: utility # nvidia-smi/NVML only, no compute
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
   binhex-krusader:
     image: binhex/arch-krusader:latest
     container_name: binhex-krusader
