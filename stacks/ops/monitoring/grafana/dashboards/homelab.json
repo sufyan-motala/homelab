@@ -8,7 +8,7 @@
   "timezone": "browser",
   "editable": false,
   "graphTooltip": 1,
-  "refresh": "30s",
+  "refresh": "5s",
   "schemaVersion": 41,
   "version": 1,
   "time": {
@@ -17,6 +17,8 @@
   },
   "timepicker": {
     "refresh_intervals": [
+      "5s",
+      "10s",
       "30s",
       "1m",
       "5m"

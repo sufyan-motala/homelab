@@ -226,8 +226,8 @@ for title, sel in (("Media", f'name=~"{MEDIA}"'), ("Services", f'name!~"{MEDIA}"
 
 dashboard = {
     "uid": "homelab", "title": "Homelab", "tags": ["homelab", "argus"], "timezone": "browser",
-    "editable": False, "graphTooltip": 1, "refresh": "30s", "schemaVersion": 41, "version": 1,
-    "time": {"from": "now-6h", "to": "now"}, "timepicker": {"refresh_intervals": ["30s", "1m", "5m"]},
+    "editable": False, "graphTooltip": 1, "refresh": "5s", "schemaVersion": 41, "version": 1,
+    "time": {"from": "now-6h", "to": "now"}, "timepicker": {"refresh_intervals": ["5s", "10s", "30s", "1m", "5m"]},
     "templating": {"list": []}, "annotations": {"list": []}, "links": [], "panels": panels,
 }
 

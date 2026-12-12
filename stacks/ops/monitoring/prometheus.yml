@@ -1,7 +1,8 @@
 # Prometheus for the whole homelab (ops stack on the-ark). Shown on argus's screen via Grafana.
 # A change here restarts only the prometheus service (Komodo config_files).
 global:
-  scrape_interval: 15s
+  scrape_interval: 5s # near-realtime for argus's screen (Grafana refresh is 5s); slower jobs override below
+  scrape_timeout: 4s
   evaluation_interval: 15s
 
 scrape_configs:
@@ -21,7 +22,8 @@ scrape_configs:
 
   # Containers on the-ark. Keep only what the dashboard uses: cAdvisor is chatty.
   - job_name: cadvisor
-    scrape_interval: 30s
+    scrape_interval: 10s
+    scrape_timeout: 8s
     static_configs:
       - targets: ["cadvisor:8080"]
         labels: {host: the-ark}
@@ -42,6 +44,8 @@ scrape_configs:
   # Technitium on oracle: built-in Prometheus endpoint (Technitium 15+). Token of the read-only
   # Technitium user "monitoring", from a file in appdata (not in git). Bare names, so prefix them.
   - job_name: technitium
+    scrape_interval: 10s
+    scrape_timeout: 8s
     metrics_path: /api/dashboard/metrics/text
     authorization:
       credentials_file: /etc/prometheus/secrets/technitium_token
@@ -55,8 +59,9 @@ scrape_configs:
         replacement: technitium_$1
 
   # UniFi (UDM Pro, switch, APs, clients, WAN)
-  - job_name: unifi
+  - job_name: unifi # unpoller only polls the UDM every 30s, so scraping faster adds nothing
     scrape_interval: 30s
+    scrape_timeout: 10s
     static_configs:
       - targets: ["unpoller:9130"]
 
@@ -81,13 +86,17 @@ scrape_configs:
         replacement: blackbox:9115
 
   - job_name: dns
+    scrape_interval: 10s
+    scrape_timeout: 8s
     metrics_path: /probe
     params: {module: [dns_lan]}
     static_configs:
       - {targets: ["192.168.1.2"], labels: {name: oracle}}
     relabel_configs: *blackbox
 
-  - job_name: http
+  - job_name: http # 14 real requests per cycle: 10s is plenty for up/down tiles
+    scrape_interval: 10s
+    scrape_timeout: 8s
     metrics_path: /probe
     params: {module: [http_up]}
     static_configs:

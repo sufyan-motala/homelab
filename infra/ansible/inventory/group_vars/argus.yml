@@ -22,7 +22,7 @@ kiosk_user: kiosk
 kiosk_disable_outputs: [eDP-1] # the board's unused eDP header reports "connected"; only drive HDMI
 grafana_url: http://192.168.1.201:3030 # Grafana in the ops stack on the-ark
 # Left half: Grafana (kiosk + _dash.hide* = no top bar or time picker). Right half: any web page.
-kiosk_left_url: "{{ grafana_url }}/d/homelab/homelab?kiosk&_dash.hideTimePicker&_dash.hideVariables&_dash.hideLinks&refresh=30s"
+kiosk_left_url: "{{ grafana_url }}/d/homelab/homelab?kiosk&_dash.hideTimePicker&_dash.hideVariables&_dash.hideLinks&refresh=5s"
 kiosk_right_url: "http://192.168.1.201:9122/" # usage dashboard (ai-services stack)
 kiosk_split: "1fr 1fr" # CSS grid columns: left right
 kiosk_left_zoom: 1
