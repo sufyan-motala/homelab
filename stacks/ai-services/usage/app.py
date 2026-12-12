@@ -103,7 +103,7 @@ h1{font-size:24px;font-weight:600;letter-spacing:-.02em;margin:0 0 4px}.sub{colo
 .err{color:#f87171;font-size:13px}.foot{color:var(--muted);font-size:12px;text-align:center;margin-top:20px}
 </style><main><h1>Usage</h1><p class=sub>Claude limits and OpenRouter credits · CAD</p><div id=app></div><p class=foot id=foot></p></main>
 <script>
-const $=s=>document.querySelector(s),FX=1,usd=n=>n==null?'—':'C$'+(Number(n)*FX).toFixed(2);
+let FX=1;const $=s=>document.querySelector(s),usd=n=>n==null?'—':'C$'+(Number(n)*FX).toFixed(2);
 const rel=iso=>{if(!iso)return'';let s=(new Date(iso)-Date.now())/1000;if(s<=0)return'resetting';
 let d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return'resets in '+(d?d+'d ':'')+(h?h+'h ':'')+(!d?m+'m':'')};
 const bar=p=>`<div class=bar><div class="fill ${p>=90?'crit':p>=75?'warn':''}" style="width:${Math.min(100,p)}%"></div></div>`;
