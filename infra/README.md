@@ -62,7 +62,7 @@ Prometheus (metrics database) and Grafana run on **the-ark** in the `ops` stack 
 | Technitium (oracle) | built-in `/api/dashboard/metrics/text` (Technitium 15+), metrics prefixed `technitium_` | token of Technitium user `monitoring` (Dashboard: View only) |
 | Ping, DNS, web services | `blackbox` (ICMP, a real DNS query through oracle, HTTP checks) | `ops` stack |
 
-Two secrets live only in appdata on the-ark (owned 99:100, mode 400), not in Komodo or git; backups in the gitignored `secrets.yml`:
+Two secrets live only in appdata on the-ark (mode 400), not in Komodo or git; backups in the gitignored `secrets.yml`:
 - `/mnt/user/appdata/prometheus/secrets/technitium_token`: in Technitium, Administration → Users → add `monitoring`; Administration → Permissions → Dashboard → give `monitoring` View; log in as `monitoring` → Create API Token.
 - `/mnt/user/appdata/grafana/admin_password`: Grafana's admin password (read on first start only).
 

@@ -201,7 +201,6 @@ Grouped by how often they change and what a restart breaks, so routine edits nev
 | node-exporter | 9100 (host network) | the-ark host metrics |
 | cadvisor | internal | Per-container CPU/RAM/network |
 | nvidia-gpu-exporter | internal | RTX 3060 Ti metrics (NVML, `utility` capability only) |
-| monitoring-init | none | One-shot: creates the Prometheus/Grafana appdata dirs owned by 99:100 |
 
 ### `mediacms` — video hosting
 
