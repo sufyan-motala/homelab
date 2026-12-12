@@ -102,8 +102,8 @@ Komodo `config_files` (set in each Stack's config in Komodo, not in this repo):
 | ops | `homepage/bookmarks.yaml`, `docker.yaml`, `services.yaml`, `settings.yaml`, `widgets.yaml` | homepage |
 | media | `recyclarr.yml` | recyclarr |
 | mediacms | `local_settings.py` | mediacms |
-| ai | `usage/app.py` | usage |
 | ai-services | `searxng/settings.yml` | searxng |
+| ai-services | `usage/app.py` | usage |
 
 A file mounted into a container must be added to this list, or changes to it won't deploy. Manual deploy: **Deploy** in the Komodo UI, or the `DeployStack` API call. Komodo updates its checkout (`/etc/komodo/stacks/<stack>`) with `git checkout -f main && git pull --rebase`.
 
@@ -206,12 +206,12 @@ Django overrides in `stacks/mediacms/local_settings.py`.
 
 ### `ai` — Hermes Agent
 
-Kept to Hermes and its usage dashboard on purpose: redeploying `ai` restarts Hermes (and the Telegram gateway). Everything Hermes talks to is in `ai-services`, so adding or updating those never restarts it.
+Kept to Hermes alone on purpose: redeploying `ai` restarts Hermes (and the Telegram gateway). Everything Hermes talks to is in `ai-services`, so adding or updating those never restarts it.
 
 | Service | Port | Purpose |
 | --- | --- | --- |
 | hermes | 9121 → 9120 (webapp) | [Hermes Agent](https://hermesagent.com) (Nous Research). LLM via the Claude subscription (OpenRouter is fallback only); chat in the webapp (LAN, basic auth `admin`) or Telegram (allowlisted users only) |
-| usage | 9122 → 8080 | Dashboard (`stacks/ai/usage/app.py`, stdlib Python on `python:3-alpine`): Claude subscription limits (Anthropic OAuth usage endpoint, using Hermes's `.credentials.json` mounted read-only) and OpenRouter credits (`/credits`, falling back to `/key`). LAN only, no auth, cached 60s |
+| usage | 9122 → 8080 | Dashboard, in the `ai-services` stack (`stacks/ai-services/usage/app.py`, stdlib Python on `python:3-alpine`): Claude subscription limits (Anthropic OAuth usage endpoint, using Hermes's `.credentials.json` mounted read-only) , Claude API-equivalent cost (estimated from Hermes `state.db` by the `usage-export` cron into `/mnt/user/appdata/hermes/usage-export`, mounted read-only) and OpenRouter credits (`/credits`, falling back to `/key`). LAN only, no auth, cached 60s |
 
 - State and config in `/mnt/user/appdata/hermes` (`config.yaml`, `.env`, `SOUL.md`, memories, skills, sessions). Hermes owns these files and migrates them on upgrade, so they are not in this repo. Change settings with `docker exec hermes hermes config set <key> <value>`.
 - Settings applied there: `model.provider claude-subscription-directsdk-experimental` + `model.default sonnet` (`fallback_providers`: OpenRouter `anthropic/claude-sonnet-5.5`; every `auxiliary.*` task pinned to the subscription), `webapp.enabled/host 0.0.0.0/port 9120`, `memory.provider honcho`, and `terminal.env_passthrough` listing every key in [Secrets](#secrets) that Hermes doesn't block (below).
@@ -277,8 +277,8 @@ stacks/                  # one dir per Komodo stack, each with compose.yaml
 │   └── homepage/        # mounted into the homepage container
 ├── mediacms/
 │   └── local_settings.py
-├── ai/                  # hermes (Hermes Agent), usage
-└── ai-services/         # honcho, voice (kokoro, speaches), ollama, searxng
+├── ai/                  # hermes (Hermes Agent)
+└── ai-services/         # honcho, voice (kokoro, speaches), ollama, searxng, usage
     └── usage/app.py     # usage dashboard, mounted into the usage container
 scripts/
 └── sync-env.sh          # rebuilds local .env from Komodo
