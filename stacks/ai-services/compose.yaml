@@ -4,6 +4,7 @@
 # (http://honcho-api:8000). Its LLM and embedding calls go to OpenRouter (the Claude subscription cannot serve Honcho: no HTTP API, no embeddings).
 # Voice: kokoro (TTS) and speaches (STT) are OpenAI-compatible servers on the shared GPU. The 3060 Ti (8 GB) is
 # shared with Plex and subgen, which frees its VRAM after each job.
+# usage is the Claude limits / API-equivalent cost / OpenRouter credits dashboard (LAN port 9122).
 # SearXNG is Hermes's web-search backend (Hermes: SEARXNG_URL=http://searxng:8080).
 
 x-honcho-env: &honcho-env
@@ -192,3 +193,27 @@ services:
       resources:
         limits:
           memory: 512M
+
+  usage:
+    image: python:3-alpine
+    container_name: usage
+    restart: always
+    user: "99:100"
+    command: python -u /app/app.py # stdlib only, no build or pip
+    networks:
+      - homelab_net
+    ports:
+      - "9122:8080" # dashboard: Claude limits + OpenRouter credits (LAN only, read-only)
+    environment:
+      TZ: America/Toronto
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+    volumes:
+      - ./usage/app.py:/app/app.py:ro
+      # Hermes's Claude OAuth credentials (read-only; Hermes refreshes the token, this app never does)
+      - /mnt/user/appdata/hermes/home/.claude:/claude:ro
+      # API-equivalent cost summary written by Hermes cron (scripts/usage-export.py); only this folder is shared
+      - /mnt/user/appdata/hermes/usage-export:/export:ro
+    deploy:
+      resources:
+        limits:
+          memory: 128M
