@@ -2,13 +2,13 @@
 """Builds the Grafana "Homelab" dashboard shown on argus's screen (left half, ~960x1080).
 
 Edit this file, then run:  python3 infra/grafana/homelab_dashboard.py
-It writes infra/ansible/roles/monitoring/files/dashboards/homelab.json; the argus playbook copies it to
-Grafana, which picks it up within 10 s. Stdlib only. Metric sources are listed in infra/README.md.
+It writes stacks/ops/monitoring/grafana/dashboards/homelab.json. Push to main: Komodo pulls it and
+Grafana (ops stack on the-ark) picks it up within 10 s. Stdlib only. Metric sources are listed in infra/README.md.
 """
 import json
 import pathlib
 
-OUT = pathlib.Path(__file__).resolve().parents[1] / "ansible/roles/monitoring/files/dashboards/homelab.json"
+OUT = pathlib.Path(__file__).resolve().parents[2] / "stacks/ops/monitoring/grafana/dashboards/homelab.json"
 DS = {"type": "prometheus", "uid": "prometheus"}
 GREEN, YELLOW, ORANGE, RED, BLUE, GREY = "green", "yellow", "orange", "red", "blue", "#5a5f69"
 

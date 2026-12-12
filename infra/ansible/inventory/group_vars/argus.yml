@@ -1,5 +1,5 @@
-# argus: the metrics wall on top of the rack. ASUS N3700T (Pentium N3700, 4 GB, mSATA), 24" 1080p
-# monitor on HDMI. Runs Prometheus + Grafana + collectors in Docker and a Chromium kiosk on the screen.
+# argus: the screen on top of the rack. ASUS N3700T (Pentium N3700, 4 GB, mSATA), 24" 1080p monitor on
+# HDMI. A thin client: it only shows pages. Prometheus + Grafana live on the-ark (ops stack).
 # Every knob is explained in infra/README.md ("argus").
 
 static_ip_dns: [192.168.1.2, 1.1.1.1] # oracle first; public fallback so argus still resolves if oracle is down
@@ -17,63 +17,17 @@ kiosk_tuning_sysctls:
   vm.swappiness: 100 # prefer zram (fast) over dropping page cache
   vm.page-cluster: 0 # zram has no seek cost, so swap in single pages
 
-docker_daemon_options: # rotate container logs; keep containers up across Docker upgrades
-  log-driver: local
-  log-opts: {max-size: 10m, max-file: "3"}
-  live-restore: true
-
-# --- Monitoring stack (roles/monitoring) ---
-monitoring_dir: /opt/monitoring
-grafana_port: 3000
-prometheus_port: 9090
-prometheus_retention_time: 180d
-prometheus_retention_size: 20GB # hard cap, well under the 56 GB disk
-
-# Scraped by Prometheus. "host" becomes the label the dashboard groups by.
-monitoring_node_targets:
-  - {host: the-ark, address: "192.168.1.201:9100"}
-  - {host: oracle, address: "192.168.1.2:9100"}
-  - {host: argus, address: "{{ static_ip_address }}:9100"}
-monitoring_cadvisor_target: "192.168.1.201:9338" # container stats on the-ark (ops stack)
-monitoring_gpu_target: "192.168.1.201:9835" # RTX 3060 Ti on the-ark (ops stack)
-monitoring_technitium_url: "192.168.1.2:5380" # built-in /api/dashboard/metrics/text (Technitium >= 15)
-monitoring_unifi_url: https://192.168.1.1
-
-# Blackbox probes: ping, DNS through oracle, and HTTP health of the main services.
-monitoring_ping_targets:
-  - {name: UDM Pro, target: 192.168.1.1}
-  - {name: oracle, target: 192.168.1.2}
-  - {name: the-ark, target: 192.168.1.201}
-  - {name: Switch, target: 192.168.1.5}
-  - {name: Cloudflare, target: 1.1.1.1}
-  - {name: Google, target: 8.8.8.8}
-monitoring_dns_targets:
-  - {name: oracle, target: 192.168.1.2}
-monitoring_http_targets:
-  - {name: Plex, url: "http://192.168.1.201:32400/identity"}
-  - {name: Home Assistant, url: "http://192.168.1.201:8123/"}
-  - {name: Komodo, url: "http://192.168.1.201:9120/"}
-  - {name: Homepage, url: "http://192.168.1.201:3000/"}
-  - {name: Sonarr, url: "http://192.168.1.201:8989/ping"}
-  - {name: Radarr, url: "http://192.168.1.201:7878/ping"}
-  - {name: Prowlarr, url: "http://192.168.1.201:9696/ping"}
-  - {name: Bazarr, url: "http://192.168.1.201:6767/"}
-  - {name: SABnzbd, url: "http://192.168.1.201:8081/"}
-  - {name: Seerr, url: "http://192.168.1.201:5055/api/v1/status"}
-  - {name: Tautulli, url: "http://192.168.1.201:8181/"}
-  - {name: Scrutiny, url: "http://192.168.1.201:8082/api/health"}
-  - {name: Usage, url: "http://192.168.1.201:9122/"}
-  - {name: Technitium, url: "http://192.168.1.2:5380/"}
-
 # --- Kiosk (roles/kiosk) ---
 kiosk_user: kiosk
 kiosk_disable_outputs: [eDP-1] # the board's unused eDP header reports "connected"; only drive HDMI
-# Left half: Grafana. Right half: any web page.
-# kiosk + _dash.hide* = no Grafana top bar or time picker
-kiosk_left_url: "http://localhost:{{ grafana_port }}/d/homelab/homelab?kiosk&_dash.hideTimePicker&_dash.hideVariables&_dash.hideLinks&refresh=30s"
+grafana_url: http://192.168.1.201:3030 # Grafana in the ops stack on the-ark
+# Left half: Grafana (kiosk + _dash.hide* = no top bar or time picker). Right half: any web page.
+kiosk_left_url: "{{ grafana_url }}/d/homelab/homelab?kiosk&_dash.hideTimePicker&_dash.hideVariables&_dash.hideLinks&refresh=30s"
 kiosk_right_url: "http://192.168.1.201:9122/" # usage dashboard (ai-services stack)
 kiosk_split: "1fr 1fr" # CSS grid columns: left right
 kiosk_left_zoom: 1
 kiosk_right_zoom: 0.85 # the usage page is taller than the screen
 kiosk_right_reload_minutes: 10 # reload the right page (recovers if it was down)
+# Polled from the page; while it fails the screen says the-ark is unreachable.
+kiosk_health_url: "{{ grafana_url }}/api/health"
 kiosk_restart_after: 1d # restart Chromium daily: long-running Grafana tabs leak memory

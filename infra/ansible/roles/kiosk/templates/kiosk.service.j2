@@ -1,7 +1,7 @@
 # Managed by ansible (infra/ansible/roles/kiosk).
 [Unit]
 Description=Kiosk: cage + Chromium on tty1
-After=systemd-user-sessions.service systemd-logind.service docker.service network-online.target
+After=systemd-user-sessions.service systemd-logind.service network-online.target
 Wants=network-online.target systemd-logind.service
 Conflicts=getty@tty1.service
 After=getty@tty1.service
@@ -19,8 +19,9 @@ StandardOutput=journal
 StandardError=journal
 Environment=XDG_RUNTIME_DIR=/run/user/{{ kiosk_user_info.uid }}
 Environment=WLR_LIBINPUT_NO_DEVICES=1
-# Wait for Grafana so the first paint is the dashboard, not an error page.
-ExecStartPre=/bin/sh -c 'until /usr/bin/curl -sf -o /dev/null http://localhost:{{ grafana_port }}/api/health; do sleep 3; done'
+# Give Grafana up to 2 min so the first paint is the dashboard; after that start anyway
+# (the page shows "the-ark unreachable" until it answers).
+ExecStartPre=-/usr/bin/timeout 120 /bin/sh -c 'until /usr/bin/curl -sf -o /dev/null {{ kiosk_health_url }}; do sleep 3; done'
 ExecStart=/usr/bin/cage -- /opt/kiosk/start.sh
 Restart=always
 RestartSec=5

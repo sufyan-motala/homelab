@@ -4,7 +4,7 @@ Guidance for AI agents (Claude Code, Codex, etc.) working in this repo.
 
 ## What this repo is
 
-Infrastructure-as-code for a personal homelab: the-ark (Unraid, all services) plus **oracle** (Debian, 192.168.1.2: the network's DNS + NUT) and **argus** (192.168.1.203: Prometheus + Grafana metrics wall on the rack), the latter two built with Ansible in `infra/`. Docker Compose stacks in `stacks/<name>/` are deployed to **the-ark** (Unraid, 192.168.1.201) by **Komodo**, which clones this repo from GitHub. The network is a **UniFi UDM Pro** (192.168.1.1). `README.md` describes the current setup in full. Read it first.
+Infrastructure-as-code for a personal homelab: the-ark (Unraid, all services) plus **oracle** (Debian, 192.168.1.2: the network's DNS + NUT) and **argus** (192.168.1.203: the screen on the rack, a thin client showing Grafana from the-ark), the latter two built with Ansible in `infra/`. Docker Compose stacks in `stacks/<name>/` are deployed to **the-ark** (Unraid, 192.168.1.201) by **Komodo**, which clones this repo from GitHub. The network is a **UniFi UDM Pro** (192.168.1.1). `README.md` describes the current setup in full. Read it first.
 
 **Keep `README.md` and `AGENTS.md` true.** When you change a stack, service, port, path, network, share, secret or deployment process, or find the live setup differs from the docs, update them in the same change. Update "Last verified" in `README.md` when you re-check it against the server.
 
@@ -16,7 +16,8 @@ Infrastructure-as-code for a personal homelab: the-ark (Unraid, all services) pl
 | --- | --- |
 | the-ark shell | `ssh the-ark` (root, key auth; alias in `~/.ssh/config`) |
 | oracle shell | `ssh oracle` (user `oracle`, passwordless sudo, key auth; alias in `~/.ssh/config`). Debian 13, bare metal, 192.168.1.2; built by Ansible (`infra/`) |
-| argus shell | `ssh argus` (user `argus`, passwordless sudo, key auth). Debian 13, 192.168.1.203; built by Ansible (`infra/`). Grafana `:3000`, Prometheus `:9090` (query every metric in the lab there). `sudo kiosk-screenshot` = what the rack screen shows |
+| argus shell | `ssh argus` (user `argus`, passwordless sudo, key auth). Debian 13, 192.168.1.203, thin client for the rack screen; built by Ansible (`infra/`). `sudo kiosk-screenshot` = what the screen shows |
+| Prometheus / Grafana | <http://192.168.1.201:9090> (every metric in the lab: hosts, containers, GPU, UniFi, Technitium, probes) / <http://192.168.1.201:3030>; `ops` stack |
 | Unraid | <http://192.168.1.201>. GraphQL at `/graphql`, header `x-api-key: $UNRAID_API_KEY` (Viewer role) |
 | Komodo | <http://192.168.1.201:9120>. `KOMODO_API_KEY` / `KOMODO_API_SECRET` belong to `ai_agent`, a Komodo **admin** |
 | UDM Pro | UniFi Network Integration API, header `X-API-KEY: $UNIFI_API_KEY` |

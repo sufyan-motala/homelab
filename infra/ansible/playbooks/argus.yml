@@ -1,12 +1,11 @@
-- name: Configure argus (metrics wall)
+# argus is a thin client: it shows Grafana (ops stack on the-ark) and another page. No Docker.
+- name: Configure argus (rack screen)
   hosts: argus
   roles:
     - base
     - kiosk_tuning
     - static_ip
-    - docker
     - node_exporter
-    - monitoring
     - kiosk
 
   post_tasks:

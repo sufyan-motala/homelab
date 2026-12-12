@@ -21,7 +21,7 @@ UDM Pro (192.168.1.1) ── gateway, UniFi Network 11.1
    ├── UAP-nanoHD (192.168.1.3)
    ├── UAP-AC-LR  (192.168.1.4)
    ├── oracle     (192.168.1.2) ── Debian 13, bare metal: the network's DNS (Technitium, native) + NUT
-   ├── argus      (192.168.1.203) ── Debian 13, mini PC + monitor on the rack: Prometheus + Grafana metrics wall
+   ├── argus      (192.168.1.203) ── Debian 13, mini PC + monitor on the rack: shows Grafana (thin client)
    └── the-ark    (192.168.1.201) ── Unraid, all services
 ```
 
@@ -194,9 +194,14 @@ Grouped by how often they change and what a restart breaks, so routine edits nev
 | homepage | 3000 | Dashboard. Config in `stacks/ops/homepage/`. Includes Plex, Tautulli, Home Assistant, Technitium, Unraid, UniFi and Komodo widgets. No bookmarks or search |
 | scrutiny | 8082 → 8080 | Disk SMART monitoring |
 | binhex-krusader | 6080 | Web file manager (`/mnt/user` → `/media`) |
-| node-exporter | 9100 (host network) | Host metrics for argus's Prometheus |
-| cadvisor | 9338 → 8080 | Per-container CPU/RAM/network for argus's Prometheus |
-| nvidia-gpu-exporter | 9835 | RTX 3060 Ti metrics (NVML, `utility` capability only) for argus's Prometheus |
+| prometheus | 9090 | Metrics database for the whole lab (1 year, max 50 GB, `/mnt/user/appdata/prometheus`). Targets and probes in `ops/monitoring/prometheus.yml` |
+| grafana | 3030 → 3000 | Dashboards (anonymous read-only viewers; `admin` password in `/mnt/user/appdata/grafana/admin_password`). The Homelab dashboard is shown on argus's screen; source `infra/grafana/homelab_dashboard.py` |
+| unpoller | internal | UniFi metrics (UDM Pro, switch, APs, clients, WAN) via `UNIFI_API_KEY` |
+| blackbox | internal | Ping, DNS (a real query through oracle) and HTTP up/down probes |
+| node-exporter | 9100 (host network) | the-ark host metrics |
+| cadvisor | internal | Per-container CPU/RAM/network |
+| nvidia-gpu-exporter | internal | RTX 3060 Ti metrics (NVML, `utility` capability only) |
+| monitoring-init | none | One-shot: creates the Prometheus/Grafana appdata dirs owned by 99:100 |
 
 ### `mediacms` — video hosting
 
@@ -277,8 +282,9 @@ stacks/                  # one dir per Komodo stack, each with compose.yaml
 ├── media/               # plex, *arrs, sabnzbd, seerr, tautulli
 │   └── recyclarr.yml
 ├── home/                # homeassistant, scrypted
-├── ops/                 # homepage, scrutiny, krusader
-│   └── homepage/        # mounted into the homepage container
+├── ops/                 # homepage, scrutiny, krusader, monitoring (prometheus, grafana, exporters)
+│   ├── homepage/        # mounted into the homepage container
+│   └── monitoring/      # prometheus.yml, blackbox.yml, Grafana provisioning + dashboards
 ├── mediacms/
 │   └── local_settings.py
 ├── ai/                  # hermes (Hermes Agent)

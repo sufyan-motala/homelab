@@ -12,6 +12,11 @@
   /* Zoom a page by scaling its iframe: --z below 1 fits a taller page on screen. */
   iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0;
            width: calc(100% / var(--z)); height: calc(100% / var(--z)); transform: scale(var(--z)); }
+  /* Shown over everything while the-ark (Grafana) doesn't answer. */
+  #down { display: none; position: fixed; inset: 0; z-index: 1; place-content: center; text-align: center;
+          background: #2a0b0e; color: #ffd7d9; font: 600 64px/1.2 system-ui, sans-serif; }
+  #down small { display: block; margin-top: 16px; font-size: 28px; font-weight: 400; opacity: .8; }
+  body.down #down { display: grid; }
 </style>
 </head>
 <body>
@@ -19,13 +24,30 @@
   <div class="pane"><iframe id="left" style="--z: {{ kiosk_left_zoom }}" src="{{ kiosk_left_url }}"></iframe></div>
   <div class="pane"><iframe id="right" style="--z: {{ kiosk_right_zoom }}" src="{{ kiosk_right_url }}"></iframe></div>
 </main>
+<div id="down">the-ark unreachable<small id="since"></small></div>
 <script>
+  const reload = (id) => { const f = document.getElementById(id); f.src = f.src; };
   // Reload a pane now and then, so it recovers if its server was down when the kiosk started.
-  const every = (id, minutes) => setInterval(() => {
-    const f = document.getElementById(id); f.src = f.src;
-  }, minutes * 60000);
-  every('right', {{ kiosk_right_reload_minutes }});
-  every('left', 60); // Grafana refreshes its own data; this only recovers from a dead tab
+  setInterval(() => reload('right'), {{ kiosk_right_reload_minutes }} * 60000);
+  setInterval(() => reload('left'), 60 * 60000); // Grafana refreshes its own data; this only recovers a dead tab
+
+  // Health check: two misses in a row = down. On recovery, reload both panes.
+  let misses = 0;
+  async function check() {
+    try {
+      await fetch('{{ kiosk_health_url }}', { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(5000) });
+      if (document.body.classList.contains('down')) { reload('left'); reload('right'); }
+      misses = 0;
+      document.body.classList.remove('down');
+    } catch {
+      if (++misses === 2) {
+        document.getElementById('since').textContent = 'since ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        document.body.classList.add('down');
+      }
+    }
+  }
+  check();
+  setInterval(check, 15000);
 </script>
 </body>
 </html>

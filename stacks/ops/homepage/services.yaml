@@ -91,9 +91,10 @@
 - System:
     - Grafana:
         icon: grafana.png
-        href: http://192.168.1.203:3000
-        description: Homelab metrics (argus)
-        siteMonitor: http://192.168.1.203:3000/api/health
+        href: http://192.168.1.201:3030
+        description: Homelab metrics (shown on argus)
+        server: unraid
+        container: grafana
     - Scrutiny:
         icon: scrutiny.png
         href: http://192.168.1.201:8082

@@ -8,7 +8,7 @@ All of it is **Ansible** (`ansible/`): it turns a freshly installed Debian box i
 
 | Host | Status | Role | IP |
 | --- | --- | --- | --- |
-| `argus` | running | Metrics wall above the rack: Prometheus + Grafana (Docker) collecting from every host, UniFi and Technitium; Chromium kiosk shows Grafana (left) and the usage page (right) | 192.168.1.203 |
+| `argus` | running | The screen on top of the rack: a thin client (no Docker). Chromium kiosk shows Grafana from the-ark (left) and the usage page (right) | 192.168.1.203 |
 | `oracle` | in progress | **The network's only DNS server** (Technitium, native, no Docker) + NUT server for the UPS (Docker), tuned for lowest latency | 192.168.1.2 |
 
 Static IPs sit outside the DHCP pool (.11-.200).
@@ -19,10 +19,10 @@ Debian 13 (trixie) netinst: hostname = the host name, **static IP** from the tab
 
 ## Bring up argus
 
-argus is an ASUS N3700T mini PC (Pentium N3700, 4 GB, 64 GB mSATA) with a 24" 1080p monitor on HDMI.
+argus is an ASUS N3700T mini PC (Pentium N3700, 4 GB, 64 GB mSATA) with a 24" 1080p monitor on HDMI. It only displays pages: Prometheus and Grafana run on the-ark in the `ops` stack (see [Monitoring](#monitoring)).
 
 1. Install Debian as above (hostname and user `argus`, IP 192.168.1.203).
-2. **Configure it.** In `inventory/group_vars/all/secrets.yml` set `grafana_admin_password`, `unifi_api_key` (same value as `UNIFI_API_KEY`) and `technitium_monitoring_token` (see [Metric sources](#metric-sources)), then
+2. **Configure it**
    ```bash
    cd infra/ansible
    ansible-galaxy collection install -r requirements.yml
@@ -30,10 +30,9 @@ argus is an ASUS N3700T mini PC (Pentium N3700, 4 GB, 64 GB mSATA) with a 24" 10
    ```
    It reboots by itself when kernel args change (argus serves nothing critical). If the box is still on a DHCP address, run once with `-e ansible_host=<that IP> -e allow_reboot=false`, then `sudo reboot` it by hand: it comes back on `static_ip` from `inventory/hosts.yml`. Re-runs are idempotent (`changed=0`).
 
-Roles: `base`, `kiosk_tuning`, `static_ip`, `docker`, `node_exporter`, `monitoring`, `kiosk`.
+Roles: `base`, `kiosk_tuning`, `static_ip`, `node_exporter`, `kiosk`.
 
-- Grafana: <http://192.168.1.203:3000> (anonymous viewers read-only; `admin` / `grafana_admin_password` to edit). Prometheus: <http://192.168.1.203:9090>.
-- The screen: `kiosk.service` runs cage (a one-app Wayland compositor) + Chromium on tty1. Chromium opens `/opt/kiosk/index.html`, which splits the screen into two iframes. URLs, split, per-pane zoom and reload interval are `kiosk_*` in `inventory/group_vars/argus.yml`. Chromium restarts daily (long-running Grafana tabs leak memory) and keeps its profile in RAM.
+- The screen: `kiosk.service` runs cage (a one-app Wayland compositor) + Chromium on tty1. Chromium opens `/opt/kiosk/index.html`, which splits the screen into two iframes. URLs, split, per-pane zoom and reload interval are `kiosk_*` in `inventory/group_vars/argus.yml`. If Grafana stops answering for 30 s, the page turns red ("the-ark unreachable since HH:MM") and reloads both panes when it's back. Chromium restarts daily (long-running Grafana tabs leak memory) and keeps its profile in RAM.
 - See what's on the screen from anywhere: `ssh argus sudo kiosk-screenshot` writes `/tmp/kiosk.png`.
 
 ### argus tuning
@@ -43,29 +42,31 @@ Everything lives in `ansible/inventory/group_vars/argus.yml` (`roles/kiosk_tunin
 | What | How |
 | --- | --- |
 | Smooth rendering | `performance` CPU governor (`cpu-governor.service`); the N3700 is a 6 W part |
-| More usable RAM | zram swap (zstd, 50% of RAM, priority 100) in front of the disk swap partition; `vm.swappiness=100`, `vm.page-cluster=0` |
-| Fewer SSD writes | journal capped at 200 MB, Docker logs rotated (`local` driver, 3 x 10 MB), Chromium profile in RAM, weekly TRIM |
-| Containers capped | Prometheus 768 MB, Grafana 512 MB, unpoller 128 MB, blackbox 64 MB, so the browser always has room |
-| Prometheus | 180 days, hard-capped at 20 GB |
-| Only the real monitor | The board has an unused eDP (laptop panel) header that reports "connected". It's turned off inside cage with `wlr-randr` (`kiosk_disable_outputs`). **Not** with the kernel arg `video=eDP-1:d`: on this Cherry View iGPU it crashes i915 at boot and the next reboot hangs (a full power-off fixes it) |
+| More usable RAM | zram swap (zstd, 50% of RAM, priority 100) in front of the disk swap partition; `vm.swappiness=100`, `vm.page-cluster=0`. No Docker |
+| Fewer SSD writes | journal capped at 200 MB, Chromium profile in RAM, weekly TRIM |
+| Only the real monitor | The board has an unused eDP (laptop panel) header that reports "connected". It's turned off inside cage with `wlr-randr` (`kiosk_disable_outputs`). **Not** with the kernel arg `video=eDP-1:d`: on this Cherry View iGPU it crashes i915 at boot and the next reboot hangs (unplug the power for 30 s to recover) |
 
-### Metric sources
+## Monitoring
+
+Prometheus (metrics database) and Grafana run on **the-ark** in the `ops` stack (`stacks/ops/compose.yaml`, config in `stacks/ops/monitoring/`), deployed by Komodo like every other stack. argus just shows the dashboard.
+
+- Prometheus: <http://192.168.1.201:9090>, 1 year / max 50 GB in `/mnt/user/appdata/prometheus`. Grafana: <http://192.168.1.201:3030> (anonymous viewers are read-only; log in as `admin` to edit).
+- Targets and probes: `stacks/ops/monitoring/prometheus.yml`. Push to `main` and Komodo restarts only Prometheus.
+- The dashboard: `infra/grafana/homelab_dashboard.py` builds `stacks/ops/monitoring/grafana/dashboards/homelab.json` (stdlib Python; edit the script, not the JSON). It's laid out for the left half of argus's screen (960 x 1080) with no scrolling: internet + network stats, a servers table (status, CPU, RAM, disk, temp, load, uptime), CPU and internet traffic history, the-ark storage / GPU / busiest containers, UniFi devices, DNS stats, and up/down tiles for every web service. Push to `main`; Grafana reloads it within 10 s.
 
 | Source | Exporter | Where |
 | --- | --- | --- |
 | argus, oracle | `prometheus-node-exporter` (Debian package, `roles/node_exporter`) | :9100 on each host |
-| the-ark | `node-exporter`, `cadvisor` (containers), `nvidia-gpu-exporter` (RTX 3060 Ti) | `ops` stack: :9100, :9338, :9835 |
-| UniFi (UDM Pro, switch, APs, clients, WAN) | `unpoller`, using the UniFi API key | container on argus |
-| Technitium (oracle) | built-in `/api/dashboard/metrics/text` (Technitium 15+), metrics prefixed `technitium_` | token of Technitium user `monitoring` (Dashboard: View only), sent from a file as a Bearer header |
-| Ping, DNS, web services | `blackbox` (ICMP, a real DNS query through oracle, HTTP checks) | container on argus; targets in `group_vars/argus.yml` |
+| the-ark | `node-exporter`, `cadvisor` (containers), `nvidia-gpu-exporter` (RTX 3060 Ti) | `ops` stack |
+| UniFi (UDM Pro, switch, APs, clients, WAN) | `unpoller`, using `UNIFI_API_KEY` | `ops` stack |
+| Technitium (oracle) | built-in `/api/dashboard/metrics/text` (Technitium 15+), metrics prefixed `technitium_` | token of Technitium user `monitoring` (Dashboard: View only) |
+| Ping, DNS, web services | `blackbox` (ICMP, a real DNS query through oracle, HTTP checks) | `ops` stack |
 
-The Technitium token: in Technitium, Administration → Users → add `monitoring`; Administration → Permissions → Dashboard → give `monitoring` View; log in as `monitoring` → Create API Token.
+Two secrets live only in appdata on the-ark (owned 99:100, mode 400), not in Komodo or git; backups in the gitignored `secrets.yml`:
+- `/mnt/user/appdata/prometheus/secrets/technitium_token`: in Technitium, Administration → Users → add `monitoring`; Administration → Permissions → Dashboard → give `monitoring` View; log in as `monitoring` → Create API Token.
+- `/mnt/user/appdata/grafana/admin_password`: Grafana's admin password (read on first start only).
 
 Not collected yet: the UPS (NUT) until its USB cable is plugged into oracle; per-disk SMART (Scrutiny has its own UI).
-
-### The dashboard
-
-`infra/grafana/homelab_dashboard.py` builds `ansible/roles/monitoring/files/dashboards/homelab.json` (stdlib Python; edit the script, not the JSON). It's laid out for the left half of the screen (960 x 1080) with no scrolling: internet + network stats, a servers table (status, CPU, RAM, disk, temp, load, uptime), CPU and internet traffic history, the-ark storage / GPU / busiest containers, UniFi devices, DNS stats, and up/down tiles for every web service. Then re-run the playbook; Grafana reloads it within 10 s.
 
 ## Bring up oracle
 
@@ -111,4 +112,4 @@ oracle's own `/etc/resolv.conf` is `127.0.0.1` then `1.1.1.1`, so it can still r
 
 ## Secrets and the public repo
 
-This repo is public. `inventory/group_vars/all/secrets.yml` is gitignored and holds every password and token (Grafana, UniFi API key, Technitium admin and monitoring token, NUT). Back it up privately; never commit it.
+This repo is public. `inventory/group_vars/all/secrets.yml` is gitignored and holds every password (Technitium admin, NUT) plus backups of the monitoring secrets. Back it up privately; never commit it.
