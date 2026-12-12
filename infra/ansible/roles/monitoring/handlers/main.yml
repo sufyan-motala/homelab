@@ -1,0 +1,20 @@
+- name: Reload prometheus
+  ansible.builtin.uri:
+    url: "http://localhost:{{ prometheus_port }}/-/reload"
+    method: POST
+  register: monitoring_prom_reload
+  retries: 10
+  delay: 3
+  until: monitoring_prom_reload is succeeded
+
+- name: Restart blackbox
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_dir }}"
+    services: [blackbox]
+    state: restarted
+
+- name: Restart grafana
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_dir }}"
+    services: [grafana]
+    state: restarted

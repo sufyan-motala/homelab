@@ -1,0 +1,25 @@
+- name: Flag reboot
+  ansible.builtin.file:
+    path: /run/reboot-required
+    state: touch
+    mode: "0644"
+
+- name: Update grub
+  ansible.builtin.command: update-grub
+  changed_when: true
+
+- name: Restart zramswap
+  ansible.builtin.systemd_service:
+    name: zramswap.service
+    state: restarted
+
+- name: Restart journald
+  ansible.builtin.systemd_service:
+    name: systemd-journald.service
+    state: restarted
+
+- name: Restart cpu-governor
+  ansible.builtin.systemd_service:
+    name: cpu-governor.service
+    state: restarted
+    daemon_reload: true

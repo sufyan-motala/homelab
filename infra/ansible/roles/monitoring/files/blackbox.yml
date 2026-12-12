@@ -1,0 +1,27 @@
+# Managed by Ansible (infra/ansible/roles/monitoring). Probe modules for blackbox-exporter.
+modules:
+  icmp:
+    prober: icmp
+    timeout: 3s
+    icmp:
+      preferred_ip_protocol: ip4
+
+  # Resolve a public name through the target DNS server (oracle): checks recursion, not just liveness.
+  dns_lan:
+    prober: dns
+    timeout: 3s
+    dns:
+      transport_protocol: udp
+      preferred_ip_protocol: ip4
+      query_name: example.com
+      query_type: A
+      valid_rcodes: [NOERROR]
+
+  # "Is the web app answering?" A login page (401/403) still counts as up.
+  http_up:
+    prober: http
+    timeout: 5s
+    http:
+      preferred_ip_protocol: ip4
+      follow_redirects: true
+      valid_status_codes: [200, 204, 401, 403]

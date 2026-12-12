@@ -1,19 +1,58 @@
-- name: Install kiosk packages (Wayland compositor + browser)
+# The screen: cage (a Wayland compositor that runs one app full screen) + Chromium, started on tty1 at
+# boot. Chromium opens a local page that splits the screen: Grafana left, another web page right.
+# The seat comes from systemd-logind (PAMName=login in the unit), so no seatd.
+- name: Install kiosk packages
   ansible.builtin.apt:
     name:
       - cage
       - chromium
       - fonts-dejavu-core
-      - seatd
+      - grim # screenshots of the kiosk: kiosk-screenshot
+      - wlr-randr # turns off unwanted outputs inside cage
     state: present
 
 - name: Create kiosk user
   ansible.builtin.user:
     name: "{{ kiosk_user }}"
     shell: /usr/sbin/nologin
-    groups: [video, render, input, seat]
+    groups: [video, render, input]
     append: true
     create_home: true
+  register: kiosk_user_info
+
+- name: Kiosk page directory
+  ansible.builtin.file:
+    path: /opt/kiosk
+    state: directory
+    mode: "0755"
+
+- name: Split-screen page
+  ansible.builtin.template:
+    src: index.html.j2
+    dest: /opt/kiosk/index.html
+    mode: "0644"
+  notify: Restart kiosk
+
+- name: Browser launcher (runs inside cage)
+  ansible.builtin.template:
+    src: start.sh.j2
+    dest: /opt/kiosk/start.sh
+    mode: "0755"
+  notify: Restart kiosk
+
+- name: Screenshot helper (writes /tmp/kiosk.png)
+  ansible.builtin.copy:
+    dest: /usr/local/bin/kiosk-screenshot
+    mode: "0755"
+    content: |
+      #!/bin/sh
+      # Managed by ansible (roles/kiosk). Usage: sudo kiosk-screenshot [file]
+      set -e
+      out="${1:-/tmp/kiosk.png}"
+      uid=$(id -u {{ kiosk_user }})
+      runuser -u {{ kiosk_user }} -- env XDG_RUNTIME_DIR=/run/user/$uid WAYLAND_DISPLAY=wayland-0 grim /run/user/$uid/shot.png
+      mv /run/user/$uid/shot.png "$out"
+      echo "$out"
 
 - name: Install kiosk service
   ansible.builtin.template:
@@ -22,13 +61,14 @@
     mode: "0644"
   notify: Restart kiosk
 
-- name: Boot to the kiosk, not a login prompt
-  ansible.builtin.systemd_service:
-    name: kiosk.service
-    enabled: true
-    daemon_reload: true
-
 - name: Disable getty on tty1 (the kiosk owns it)
   ansible.builtin.systemd_service:
     name: getty@tty1.service
     enabled: false
+
+- name: Boot to the kiosk, not a login prompt
+  ansible.builtin.systemd_service:
+    name: kiosk.service
+    enabled: true
+    state: started
+    daemon_reload: true

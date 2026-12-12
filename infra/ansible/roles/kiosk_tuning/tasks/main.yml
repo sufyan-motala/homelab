@@ -1,0 +1,102 @@
+# Tuning for a small always-on display box (argus). Not latency tuning like roles/tuning (oracle):
+# the goals here are smooth rendering, no wasted RAM, and a long-lived SSD.
+- name: Install tuning packages
+  ansible.builtin.apt:
+    name:
+      - zram-tools # compressed swap in RAM
+      - lm-sensors
+      - intel-microcode
+    state: present
+  notify: Flag reboot
+
+- name: Install Realtek NIC firmware
+  ansible.builtin.apt:
+    name: firmware-realtek
+    state: present
+  when: (ansible_facts[static_ip_interface].module | default('')) in ['r8169', 'r8125']
+  notify: Flag reboot
+
+# --- zram swap: used before the disk swap partition (higher priority) ---
+- name: Configure zram swap
+  ansible.builtin.copy:
+    dest: /etc/default/zramswap
+    mode: "0644"
+    content: |
+      # Managed by ansible (infra/ansible/roles/kiosk_tuning).
+      ALGO=zstd
+      PERCENT={{ kiosk_tuning_zram_percent }}
+      PRIORITY=100
+  notify: Restart zramswap
+
+- name: Enable zram swap
+  ansible.builtin.systemd_service:
+    name: zramswap.service
+    enabled: true
+    state: started
+
+- name: Memory sysctls
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/90-kiosk.conf
+    reload: true
+  loop: "{{ kiosk_tuning_sysctls | dict2items }}"
+
+# --- fewer SSD writes ---
+- name: Journald drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    mode: "0755"
+
+- name: Cap the systemd journal
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/90-size.conf
+    mode: "0644"
+    content: |
+      [Journal]
+      SystemMaxUse={{ kiosk_tuning_journal_max }}
+  notify: Restart journald
+
+- name: Weekly TRIM
+  ansible.builtin.systemd_service:
+    name: fstrim.timer
+    enabled: true
+    state: started
+
+# --- kernel command line (needs reboot) ---
+- name: Kernel boot arguments
+  ansible.builtin.copy:
+    dest: /etc/default/grub.d/90-kiosk.cfg
+    mode: "0644"
+    content: |
+      # Managed by ansible (infra/ansible/roles/kiosk_tuning). Edit inventory/group_vars, not this file.
+      GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT {{ kiosk_tuning_kernel_args | join(' ') }}"
+      GRUB_TIMEOUT=1
+  notify:
+    - Update grub
+    - Flag reboot
+
+# --- CPU frequency governor ---
+- name: CPU governor unit
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/cpu-governor.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Set CPU frequency governor (ansible: roles/kiosk_tuning)
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=true
+      ExecStart=/bin/sh -c 'for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo {{ kiosk_tuning_governor }} > "$g"; done'
+
+      [Install]
+      WantedBy=multi-user.target
+  notify: Restart cpu-governor
+
+- name: Enable CPU governor unit
+  ansible.builtin.systemd_service:
+    name: cpu-governor.service
+    enabled: true
+    daemon_reload: true

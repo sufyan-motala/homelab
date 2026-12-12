@@ -7,3 +7,16 @@
     mode: "0644"
     backup: true
   notify: Flag reboot
+
+# Without DHCP nothing rewrites /etc/resolv.conf, so pin it. oracle leaves static_ip_dns unset
+# because roles/technitium owns its resolver.
+- name: Host resolver
+  ansible.builtin.copy:
+    dest: /etc/resolv.conf
+    mode: "0644"
+    content: |
+      # Managed by ansible (infra/ansible/roles/static_ip).
+      {% for ns in static_ip_dns %}
+      nameserver {{ ns }}
+      {% endfor %}
+  when: static_ip_dns | default([]) | length > 0

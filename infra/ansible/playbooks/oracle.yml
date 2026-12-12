@@ -7,6 +7,7 @@
     - technitium
     - docker
     - nut
+    - node_exporter # host metrics for argus's Prometheus
 
   post_tasks:
     - name: Check whether a reboot is pending

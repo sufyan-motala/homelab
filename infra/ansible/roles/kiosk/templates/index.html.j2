@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- Managed by ansible (infra/ansible/roles/kiosk). URLs, split and zoom live in inventory/group_vars. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ inventory_hostname }}</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0c0e; }
+  main { display: grid; grid-template-columns: {{ kiosk_split }}; height: 100vh; }
+  .pane { position: relative; overflow: hidden; }
+  .pane + .pane { border-left: 1px solid #23262d; }
+  /* Zoom a page by scaling its iframe: --z below 1 fits a taller page on screen. */
+  iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0;
+           width: calc(100% / var(--z)); height: calc(100% / var(--z)); transform: scale(var(--z)); }
+</style>
+</head>
+<body>
+<main>
+  <div class="pane"><iframe id="left" style="--z: {{ kiosk_left_zoom }}" src="{{ kiosk_left_url }}"></iframe></div>
+  <div class="pane"><iframe id="right" style="--z: {{ kiosk_right_zoom }}" src="{{ kiosk_right_url }}"></iframe></div>
+</main>
+<script>
+  // Reload a pane now and then, so it recovers if its server was down when the kiosk started.
+  const every = (id, minutes) => setInterval(() => {
+    const f = document.getElementById(id); f.src = f.src;
+  }, minutes * 60000);
+  every('right', {{ kiosk_right_reload_minutes }});
+  every('left', 60); // Grafana refreshes its own data; this only recovers from a dead tab
+</script>
+</body>
+</html>

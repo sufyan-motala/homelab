@@ -1,0 +1,29 @@
+# Host metrics for Prometheus on argus (:9100). Native Debian package: sees the real host without
+# container mounts, updates with apt. Plus the textfile collectors (apt updates pending, reboot
+# required), without their Recommends: those pull in ipmitool + openipmi, whose service fails on
+# boards with no IPMI chip (none of ours have one).
+- name: Install node exporter
+  ansible.builtin.apt:
+    name:
+      - prometheus-node-exporter
+      - prometheus-node-exporter-collectors
+    state: present
+    install_recommends: false
+
+- name: Check for an IPMI controller
+  ansible.builtin.stat:
+    path: /dev/ipmi0
+  register: node_exporter_ipmi
+
+- name: Remove IPMI tools on hosts without IPMI (an earlier install pulled them in)
+  ansible.builtin.apt:
+    name: [openipmi, ipmitool]
+    state: absent
+    purge: true
+  when: not node_exporter_ipmi.stat.exists
+
+- name: Enable node exporter
+  ansible.builtin.systemd_service:
+    name: prometheus-node-exporter.service
+    enabled: true
+    state: started

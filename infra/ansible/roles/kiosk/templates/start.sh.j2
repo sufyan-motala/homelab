@@ -1,0 +1,14 @@
+#!/bin/sh
+# Managed by ansible (infra/ansible/roles/kiosk). Runs inside cage (kiosk.service).
+{% for o in kiosk_disable_outputs | default([]) %}
+wlr-randr --output {{ o }} --off 2>/dev/null || true
+{% endfor %}
+# Profile lives in RAM (XDG_RUNTIME_DIR): fresh on every start, no SSD writes.
+exec /usr/bin/chromium \
+  --ozone-platform=wayland \
+  --kiosk --noerrdialogs --disable-infobars --no-first-run \
+  --disable-session-crashed-bubble --disable-features=Translate,MediaRouter,OptimizationHints \
+  --check-for-update-interval=31536000 --password-store=basic \
+  --overscroll-history-navigation=0 --disable-pinch --hide-scrollbars \
+  --user-data-dir="$XDG_RUNTIME_DIR/chromium" \
+  file:///opt/kiosk/index.html

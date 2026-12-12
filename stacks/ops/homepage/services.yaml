@@ -89,6 +89,11 @@
           key: "{{HOMEPAGE_VAR_SABNZBD_KEY}}"
 
 - System:
+    - Grafana:
+        icon: grafana.png
+        href: http://192.168.1.203:3000
+        description: Homelab metrics (argus)
+        siteMonitor: http://192.168.1.203:3000/api/health
     - Scrutiny:
         icon: scrutiny.png
         href: http://192.168.1.201:8082

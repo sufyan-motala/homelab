@@ -1,7 +1,8 @@
+# Managed by ansible (infra/ansible/roles/kiosk).
 [Unit]
-Description=Grafana kiosk (cage + chromium)
-After=systemd-user-sessions.service docker.service network-online.target seatd.service
-Wants=network-online.target
+Description=Kiosk: cage + Chromium on tty1
+After=systemd-user-sessions.service systemd-logind.service docker.service network-online.target
+Wants=network-online.target systemd-logind.service
 Conflicts=getty@tty1.service
 After=getty@tty1.service
 
@@ -9,14 +10,21 @@ After=getty@tty1.service
 User={{ kiosk_user }}
 PAMName=login
 TTYPath=/dev/tty1
-StandardInput=tty-force
+TTYReset=yes
+TTYVHangup=yes
+UtmpIdentifier=tty1
+UtmpMode=user
+StandardInput=tty-fail
 StandardOutput=journal
-Environment=XDG_RUNTIME_DIR=/run/user/%U
+StandardError=journal
+Environment=XDG_RUNTIME_DIR=/run/user/{{ kiosk_user_info.uid }}
 Environment=WLR_LIBINPUT_NO_DEVICES=1
-ExecStartPre=/bin/sh -c 'until curl -sf -o /dev/null http://localhost:{{ grafana_port }}/api/health; do sleep 3; done'
-ExecStart=/usr/bin/cage -s -- /usr/bin/chromium --kiosk --noerrdialogs --disable-infobars --no-first-run --disable-session-crashed-bubble --incognito --user-data-dir=/home/{{ kiosk_user }}/chromium "{{ kiosk_url }}"
+# Wait for Grafana so the first paint is the dashboard, not an error page.
+ExecStartPre=/bin/sh -c 'until /usr/bin/curl -sf -o /dev/null http://localhost:{{ grafana_port }}/api/health; do sleep 3; done'
+ExecStart=/usr/bin/cage -- /opt/kiosk/start.sh
 Restart=always
 RestartSec=5
+RuntimeMaxSec={{ kiosk_restart_after }}
 
 [Install]
 WantedBy=graphical.target
