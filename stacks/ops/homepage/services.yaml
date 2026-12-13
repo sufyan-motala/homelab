@@ -144,6 +144,13 @@
         server: unraid
         container: usage
 
+    - Labsky:
+        icon: mdi-orbit
+        description: Lab as a 3D galaxy
+        href: http://192.168.1.201:9123
+        server: unraid
+        container: labsky
+
     - Honcho:
         icon: mdi-brain
         description: Hermes memory
