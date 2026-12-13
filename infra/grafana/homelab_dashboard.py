@@ -111,7 +111,7 @@ panels += [
          unit="bps", thresholds=steps(BLUE), graph=True),
     stat("Clients", (16, y, 4, 3), [target('sum(unpoller_site_users{subsystem=~"lan|wlan"})')],
          thresholds=steps(BLUE), decimals=0),
-    stat("DNS/min", (20, y, 3, 3), [target("sum(rate(technitium_queries_total[5m])) * 60")],
+    stat("DNS/min", (20, y, 4, 3), [target("sum(rate(technitium_queries_total[5m])) * 60")],
          unit="short", decimals=0, thresholds=steps(BLUE), graph=True),
 ]
 
@@ -224,15 +224,15 @@ MEDIA = "Plex|Sonarr|Radarr|Prowlarr|Bazarr|SABnzbd|Seerr|Tautulli"
 
 def tiles(title, grid, sel):
     return stat(title, grid, [target(f'probe_success{{job="http", {sel}}}', "{{name}}")], mappings=UPDOWN,
-                color_mode="background", text_mode="name", thresholds=steps(RED, 1, GREEN), text_size=14)
+                color_mode="background", text_mode="name", thresholds=steps(RED, 1, GREEN), text_size=12)
 
 
 panels += [
-    stat("Health", (0, y, 3, 3), [target(f"count({HTTP} == 0) or vector(0)")],
+    stat("Health", (0, y, 4, 3), [target(f"count({HTTP} == 0) or vector(0)")],
          mappings=[{"type": "range", "options": {"from": 0, "to": 0, "result": {"text": "ALL UP", "color": GREEN, "index": 0}}},
                    {"type": "range", "options": {"from": 1, "to": 999, "result": {"text": "DOWN", "color": RED, "index": 1}}}],
          color_mode="background", thresholds=steps(GREEN, 1, RED)),
-    tiles("Media", (4, y, 20, 3), f'name=~"{MEDIA}"'),
+    tiles("Media", (5, y, 19, 3), f'name=~"{MEDIA}"'),
 ]
 y += 3
 panels += [
@@ -256,7 +256,7 @@ BLACK_CSS = (
     'div:has(> a[href*="grafana.com"]){display:none!important}'
 )
 panels.append({"id": next(_ids), "type": "text", "title": "", "transparent": True,
-               "gridPos": {"x": 3, "y": y - 6, "w": 1, "h": 3},
+               "gridPos": {"x": 4, "y": y - 6, "w": 1, "h": 3},
                "options": {"mode": "html", "content": f"<style>{BLACK_CSS}</style>"}})
 
 dashboard = {
