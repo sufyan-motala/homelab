@@ -68,7 +68,7 @@ Never run `docker compose up` by hand on the-ark (it creates a second compose pr
 
 ## Conventions
 
-- Stacks are grouped by how often they change and what a restart breaks: `network` (DNS, tunnel), `media`, `home`, `ops`, `mediacms`, `ai` (Hermes only: a redeploy restarts it), `ai-services` (everything Hermes uses: memory, voice, search; put new self-hosted helpers here). Keep frequently changed services out of `network`. A new stack needs a Komodo Stack (same repo and git account, run directory `stacks/<name>`, env file `.env`), its `config_files`, and a `poll-<name>-stack` procedure (`DeployStackIfChanged`, every minute).
+- Stacks are grouped by how often they change and what a restart breaks: `network` (DNS, tunnel), `media`, `home`, `ops`, `mediacms`, `ai` (Hermes only: a redeploy restarts it), `ai-services` (everything Hermes uses: memory, voice, search; put new self-hosted helpers here), `apps` (the owner's own projects, published as images by their repos). Keep frequently changed services out of `network`. A new stack needs a Komodo Stack (same repo and git account, run directory `stacks/<name>`, env file `.env`), its `config_files`, and a `poll-<name>-stack` procedure (`DeployStackIfChanged`, every minute).
 - Shared network `homelab`, created by `network`; other stacks join it with `name: homelab`, `external: true`. Set `container_name` explicitly: Homepage widgets and inter-service URLs (e.g. `http://sonarr:8989`) depend on it.
 - Config: `/mnt/user/appdata/<service>:/config`. Media and downloads: `/mnt/user/data` (single mount, for hardlinks).
 - `PUID=99`, `PGID=100`, `TZ=America/Toronto` (the `x-common-env` anchor in `media`). GPU: `deploy.resources.reservations.devices` with `driver: nvidia`.
@@ -91,7 +91,7 @@ Never touch:
 - Komodo's own stack (`/mnt/user/appdata/komodo`) or its `mongo` container.
 
 ## Projects
-Hermes's `coder` profile maintains three app repos that this lab runs or will run: `labsky` (hosted in `ops`), `transactions` (to be hosted) and `tablewatch` (not hosted). Their code is not here; this repo holds only the compose service and its config. See "Projects hosted from this lab" in `README.md`.
+Hermes's `coder` profile maintains three app repos that this lab runs or will run: `labsky` (hosted in `ops`), `transactions` (hosted in `apps`) and `tablewatch` (not hosted). Their code is not here; this repo holds only the compose service and its config. See "Projects hosted from this lab" in `README.md`.
 
 ## Repo pushes by routines
 Routines commit to `jarvis/*` branches. `/opt/data/scripts/gated-push.sh` (no_agent cron, every 10 min) validates (rebase onto main, YAML parse, secret scan, protected paths, size) and fast-forwards `main`, then reports with a revert line. No PRs.

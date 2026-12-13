@@ -83,7 +83,7 @@ Unraid plugins: Community Applications, Compose Manager, Fix Common Problems, Nv
 Komodo (v2.3.4, <http://192.168.1.201:9120>) runs on the-ark and is the only way stacks get deployed.
 
 - Komodo itself (core + periphery + mongo) is **not** in this repo. Its compose file is at `/mnt/user/appdata/komodo/mongo.compose.yaml` with secrets in `compose.env` alongside it. Periphery's run directory `/etc/komodo` (stack checkouts, backups) is a **symlink to `/mnt/user/appdata/komodo/run`**, created by a line near the top of `/boot/config/go` (Unraid's `/etc` is RAM). This makes single-file bind mounts survive reboots: Docker autostart no longer finds an empty `/etc/komodo` and creates directories where files should be. The symlink dangles until the array starts, which is before Docker does. **Gotcha:** if the run directory is ever moved, re-cloned or its symlink changed, containers that bind-mount a *directory* from a checkout (homepage's `./homepage`) keep the old mount and see an empty folder, so Homepage regenerates its stock sample config. A plain redeploy or restart doesn't fix it; recreate the container (Komodo `DestroyStack` then `DeployStack` with `services: [homepage]`).
-- One Komodo server (`Local`) and seven Stacks: `network`, `media`, `home`, `ops`, `mediacms`, `ai`, `ai-services` (see [Stacks](#stacks)). Each tracks `sufyan-motala/homelab@main` over HTTPS (GitHub account token stored in Komodo), with run directory `stacks/<stack>` and env file `.env`. Secrets: see [Secrets](#secrets).
+- One Komodo server (`Local`) and eight Stacks: `network`, `media`, `home`, `ops`, `mediacms`, `ai`, `ai-services`, `apps` (see [Stacks](#stacks)). Each tracks `sufyan-motala/homelab@main` over HTTPS (GitHub account token stored in Komodo), with run directory `stacks/<stack>` and env file `.env`. Secrets: see [Secrets](#secrets).
 - Users: `admin` (owner) and `ai_agent`, an **admin** service user whose API key is used by AI agents, Homepage's Komodo widget and `sync-env.sh`.
 
 ### Pushing to `main` deploys automatically
@@ -147,6 +147,7 @@ Real values live only in each Komodo Stack's **Environment**. Komodo writes them
 | `KOMODO_API_KEY`, `KOMODO_API_SECRET` | ops, ai | Komodo → Settings → Users → `ai_agent` → New API Key |
 | `KRUSADER_VNC_PASSWORD` | ops | Chosen freely (Krusader web VNC) |
 | `LABSKY_EVENT_TOKEN` | ops; Hermes's own `/opt/data/.env` | Random (`openssl rand -hex 24`); lets Hermes's `labsky-feed` plugin post activity lines to labsky. Must match in both places |
+| `TRANSACTIONS_SECRET_KEY` | apps | Random (`openssl rand -hex 32`). Signs sessions and encrypts stored bank credentials: changing it logs everyone out and makes saved connections unreadable, so keep a copy and never rotate casually |
 | `MEDIACMS_DB_PASSWORD`, `MEDIACMS_ADMIN_PASSWORD` | mediacms | Chosen freely (Postgres password, MediaCMS `admin` login) |
 | `OPENROUTER_API_KEY` | ai, ai-services | OpenRouter → Keys (set a credit limit on it) |
 | `TELEGRAM_BOT_TOKEN` | ai | Telegram → @BotFather → `/newbot` |
@@ -256,6 +257,14 @@ Internal-only on the `homelab` network, except the `usage` dashboard (LAN port 9
 - Voice: `kokoro` and `speaches` have no host ports. Hermes reaches STT through `STT_OPENAI_BASE_URL`/`STT_OPENAI_MODEL` (compose env, `ai` stack) and TTS through `tts.openai.base_url http://kokoro:8880/v1` + `tts.openai.voice bm_george` (set with `hermes config set`; `tts.provider openai`, `stt.provider openai`). `VOICE_TOOLS_OPENAI_KEY` is a placeholder, not a secret.
 - New service Hermes should use? Add it here, not to `ai`.
 
+### `apps` — my own projects
+
+Apps built from my own repos, each published as an image by that repo's CI. Kept out of `ops` so an app redeploy never restarts monitoring or Homepage. LAN only (no Cloudflare route).
+
+| Service | Port | Purpose |
+| --- | --- | --- |
+| transactions | 9124 → 8000 | [transactions](https://github.com/sufyan-motala/transactions): self-hosted bank-transaction viewer (SimpleFIN). Runs as `99:100`; SQLite in `/mnt/user/appdata/transactions` (back it up; holds encrypted bank credentials). Open self-registration, so it must stay LAN only. `TRANSACTIONS_SECRET_KEY` must never change |
+
 ### `komodo` (not in repo)
 
 | Service | Port |
@@ -286,7 +295,7 @@ Apps I build are separate repos; this repo only runs their images. All three are
 | Project | Repo | Status on the-ark |
 | --- | --- | --- |
 | labsky | [sufyan-motala/labsky](https://github.com/sufyan-motala/labsky) | Running (`ops` stack, port 9123, `ghcr.io/sufyan-motala/labsky:latest`) |
-| transactions | [sufyan-motala/transactions](https://github.com/sufyan-motala/transactions) | Not hosted yet (to be self-hosted here) |
+| transactions | [sufyan-motala/transactions](https://github.com/sufyan-motala/transactions) | Running (`apps` stack, port 9124, `sufyanmotala/transactions-web:latest` from Docker Hub). LAN only |
 | tablewatch | [sufyan-motala/tablewatch](https://github.com/sufyan-motala/tablewatch) | Not hosted (not needed for now) |
 
 ## Repo layout
@@ -302,6 +311,7 @@ stacks/                  # one dir per Komodo stack, each with compose.yaml
 │   └── monitoring/      # prometheus.yml, blackbox.yml, Grafana provisioning + dashboards
 ├── mediacms/
 │   └── local_settings.py
+├── apps/                # transactions (my own projects)
 ├── ai/                  # hermes (Hermes Agent)
 └── ai-services/         # honcho, voice (kokoro, speaches), ollama, searxng, usage
     ├── searxng/settings.yml

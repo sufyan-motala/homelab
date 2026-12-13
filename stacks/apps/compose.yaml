@@ -1,0 +1,30 @@
+# Apps stack: the owner's own projects, each built and published from its own repo (CI pushes the image).
+# Kept apart from `ops` so an app redeploy never restarts monitoring or Homepage. LAN only: no Cloudflare route.
+
+services:
+  # transactions: self-hosted bank-transaction viewer (github.com/sufyan-motala/transactions, SimpleFIN).
+  # Holds bank credentials (encrypted with SECRET_KEY, so never rotate it) and open self-registration: keep it LAN only.
+  transactions:
+    image: sufyanmotala/transactions-web:latest # Docker Hub (the repo's CI publishes it)
+    container_name: transactions
+    restart: always
+    user: "99:100" # the image's own user is uid 1000; run as Unraid's nobody:users so the bind mount is writable
+    networks:
+      - homelab_net
+    ports:
+      - "9124:8000"
+    environment:
+      TZ: America/Toronto
+      SECRET_KEY: ${TRANSACTIONS_SECRET_KEY}
+      SECURE_COOKIES: "false" # plain HTTP on the LAN; set true if it is ever put behind HTTPS
+    volumes:
+      - /mnt/user/appdata/transactions:/data # SQLite database; back it up with the rest of appdata
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+networks:
+  homelab_net:
+    name: homelab
+    external: true
