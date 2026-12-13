@@ -18,7 +18,7 @@ x-honcho-env: &honcho-env
   LLM_OPENAI_BASE_URL: https://openrouter.ai/api/v1
   EMBEDDING_MODEL_CONFIG__MODEL: openai/text-embedding-3-small
   EMBEDDING_MODEL_CONFIG__OVERRIDES__BASE_URL: https://openrouter.ai/api/v1
-  DERIVER_MODEL_CONFIG__MODEL: &honcho-model openai/gpt-5.4-mini
+  DERIVER_MODEL_CONFIG__MODEL: &honcho-model anthropic/claude-haiku-5.5
   SUMMARY_MODEL_CONFIG__MODEL: *honcho-model
   DREAM_DEDUCTION_MODEL_CONFIG__MODEL: *honcho-model
   DREAM_INDUCTION_MODEL_CONFIG__MODEL: *honcho-model
