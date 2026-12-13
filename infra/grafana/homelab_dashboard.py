@@ -215,14 +215,36 @@ panels += [
         unit="percent", decimals=1, thresholds=steps(GREEN, 1, YELLOW, 5, RED)),
 ]
 
-# --- Rows 6-7: service health, two rows so the names fit (h=3 each) ---
-MEDIA = "Plex|Sonarr|Radarr|Prowlarr|Bazarr|SABnzbd|Seerr|Tautulli"
+# --- Row 6: service health as widgets (h=4): one summary tile + a strip with every service ---
 y += 3
-for title, sel in (("Media", f'name=~"{MEDIA}"'), ("Services", f'name!~"{MEDIA}"')):
-    panels.append(stat(title, (0, y, 23 if title == "Services" else 24, 3), [target(f'probe_success{{job="http", {sel}}}', "{{name}}")],
-                       mappings=UPDOWN, color_mode="background", text_mode="name",
-                       thresholds=steps(RED, 1, GREEN), text_size=15))
-    y += 3
+HTTP = 'probe_success{job="http"}'
+panels += [
+    stat("Services", (0, y, 4, 4), [target(f"count({HTTP} == 0) or vector(0)")],
+         mappings=[{"type": "range", "options": {"from": 0, "to": 0, "result": {"text": "ALL UP", "color": GREEN, "index": 0}}},
+                   {"type": "range", "options": {"from": 1, "to": 999, "result": {"text": "DOWN", "color": RED, "index": 1}}}],
+         color_mode="background", thresholds=steps(GREEN, 1, RED)),
+    stat("Web services", (4, y, 20, 4), [target(HTTP, "{{name}}")], mappings=UPDOWN,
+         color_mode="background", text_mode="name", thresholds=steps(RED, 1, GREEN), text_size=14),
+]
+
+# --- Row 7: more at-a-glance numbers (h=3). The last 1-wide panel only carries the CSS below. ---
+y += 4
+panels += [
+    stat("Containers", (0, y, 4, 3), [target('count(container_last_seen{host="the-ark", name!=""})')],
+         decimals=0, thresholds=steps(BLUE)),
+    stat("Updates pending", (4, y, 4, 3), [target("sum(apt_upgrades_pending)")],
+         decimals=0, thresholds=steps(GREEN, 1, YELLOW, 25, ORANGE)),
+    stat("Hottest disk", (8, y, 4, 3), [target("max(smartmon_temperature_celsius_raw_value or nvme_temperature_celsius)")],
+         unit="celsius", decimals=0, thresholds=steps(GREEN, 45, YELLOW, 55, RED)),
+    stat("Wi-Fi clients", (12, y, 4, 3), [target('sum(unpoller_site_users{subsystem="wlan"})')],
+         decimals=0, thresholds=steps(BLUE)),
+    stat("Gateway ping", (16, y, 4, 3), [target('probe_icmp_duration_seconds{job="ping", name="UDM Pro", phase="rtt"} * 1000')],
+         unit="ms", decimals=1, thresholds=steps(GREEN, 5, YELLOW, 20, RED), graph=True),
+    stat("Reboot needed", (20, y, 3, 3), [target("sum(node_reboot_required)")],
+         mappings=[{"type": "value", "options": {"0": {"text": "NO", "color": GREEN, "index": 0}}}],
+         decimals=0, thresholds=steps(GREEN, 1, YELLOW)),
+]
+y += 3
 
 # Pure-black theme + no "Powered by Grafana" footer. Grafana has no setting for either, so a tiny invisible
 # text panel carries the CSS (needs GF_PANELS_DISABLE_SANITIZE_HTML in the ops compose).
