@@ -8,7 +8,7 @@ All of it is **Ansible** (`ansible/`): it turns a freshly installed Debian box i
 
 | Host | Status | Role | IP |
 | --- | --- | --- | --- |
-| `argus` | running | The screen on top of the rack: a thin client (no Docker). Chromium kiosk shows Grafana from the-ark (left) and the usage page (right) | 192.168.1.203 |
+| `argus` | running | The screen on top of the rack: a thin client (no Docker). Chromium kiosk shows Grafana from the-ark (left) and labsky, the galaxy dashboard (right, ops stack :9123) | 192.168.1.203 |
 | `oracle` | in progress | **The network's only DNS server** (Technitium, native, no Docker) + NUT server for the UPS (Docker), tuned for lowest latency | 192.168.1.2 |
 
 Static IPs sit outside the DHCP pool (.11-.200).
