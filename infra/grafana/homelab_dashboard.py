@@ -219,10 +219,22 @@ panels += [
 MEDIA = "Plex|Sonarr|Radarr|Prowlarr|Bazarr|SABnzbd|Seerr|Tautulli"
 y += 3
 for title, sel in (("Media", f'name=~"{MEDIA}"'), ("Services", f'name!~"{MEDIA}"')):
-    panels.append(stat(title, (0, y, 24, 3), [target(f'probe_success{{job="http", {sel}}}', "{{name}}")],
+    panels.append(stat(title, (0, y, 23 if title == "Services" else 24, 3), [target(f'probe_success{{job="http", {sel}}}', "{{name}}")],
                        mappings=UPDOWN, color_mode="background", text_mode="name",
                        thresholds=steps(RED, 1, GREEN), text_size=15))
     y += 3
+
+# Pure-black theme + no "Powered by Grafana" footer. Grafana has no setting for either, so a tiny invisible
+# text panel carries the CSS (needs GF_PANELS_DISABLE_SANITIZE_HTML in the ops compose).
+BLACK_CSS = (
+    'html,body,#reactRoot,main,[class*="canvas-content"],[class*="page-scrollbar"],section,'
+    '[data-testid^="data-testid Panel"]{background:#000!important}'
+    'section,[data-testid^="data-testid Panel"]{border-color:#1c1c1c!important}'
+    'div:has(> a[href*="grafana.com"]){display:none!important}'
+)
+panels.append({"id": next(_ids), "type": "text", "title": "", "transparent": True,
+               "gridPos": {"x": 23, "y": y - 3, "w": 1, "h": 3},
+               "options": {"mode": "html", "content": f"<style>{BLACK_CSS}</style>"}})
 
 dashboard = {
     "uid": "homelab", "title": "Homelab", "tags": ["homelab", "argus"], "timezone": "browser",

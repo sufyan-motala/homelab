@@ -91,6 +91,7 @@ services:
       GF_SECURITY_ALLOW_EMBEDDING: "true" # the kiosk shows Grafana in an iframe
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/homelab.json
       GF_USERS_DEFAULT_THEME: dark
+      GF_PANELS_DISABLE_SANITIZE_HTML: "true" # lets the dashboard's CSS panel run (black theme, no footer); LAN-only, editing is off
       GF_DATABASE_WAL: "true"
       GF_LOG_LEVEL: warn
       GF_ANALYTICS_REPORTING_ENABLED: "false"
