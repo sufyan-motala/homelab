@@ -228,7 +228,7 @@ def tiles(title, grid, sel):
 
 
 panels += [
-    stat("Health", (0, y, 4, 3), [target(f"count({HTTP} == 0) or vector(0)")],
+    stat("Health", (0, y, 3, 3), [target(f"count({HTTP} == 0) or vector(0)")],
          mappings=[{"type": "range", "options": {"from": 0, "to": 0, "result": {"text": "ALL UP", "color": GREEN, "index": 0}}},
                    {"type": "range", "options": {"from": 1, "to": 999, "result": {"text": "DOWN", "color": RED, "index": 1}}}],
          color_mode="background", thresholds=steps(GREEN, 1, RED)),
@@ -236,12 +236,12 @@ panels += [
 ]
 y += 3
 panels += [
-    tiles("Services", (0, y, 14, 3), f'name!~"{MEDIA}"'),
-    stat("Containers", (14, y, 3, 3), [target('count(container_last_seen{host="the-ark", name!=""})')],
+    tiles("Services", (0, y, 12, 3), f'name!~"{MEDIA}"'),
+    stat("Containers", (12, y, 4, 3), [target('count(container_last_seen{host="the-ark", name!=""})')],
          decimals=0, thresholds=steps(BLUE)),
-    stat("Updates", (17, y, 3, 3), [target("sum(apt_upgrades_pending)")],
+    stat("Updates", (16, y, 4, 3), [target("sum(apt_upgrades_pending)")],
          decimals=0, thresholds=steps(GREEN, 1, YELLOW, 25, ORANGE)),
-    stat("Disk temp", (20, y, 3, 3), [target("max(smartmon_temperature_celsius_raw_value or nvme_temperature_celsius)")],
+    stat("Disk temp", (20, y, 4, 3), [target("max(smartmon_temperature_celsius_raw_value or nvme_temperature_celsius)")],
          unit="celsius", decimals=0, thresholds=steps(GREEN, 45, YELLOW, 55, RED)),
 ]
 y += 3
@@ -256,7 +256,7 @@ BLACK_CSS = (
     'div:has(> a[href*="grafana.com"]){display:none!important}'
 )
 panels.append({"id": next(_ids), "type": "text", "title": "", "transparent": True,
-               "gridPos": {"x": 23, "y": y - 3, "w": 1, "h": 3},
+               "gridPos": {"x": 3, "y": y - 6, "w": 1, "h": 3},
                "options": {"mode": "html", "content": f"<style>{BLACK_CSS}</style>"}})
 
 dashboard = {
