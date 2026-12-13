@@ -179,6 +179,56 @@ services:
               count: all
               capabilities: [gpu]
 
+  # --- labsky: the lab as a living 3D galaxy for argus's screen (github.com/sufyan-motala/labsky). LAN only, read-only. ---
+  # Reads Prometheus/Scrutiny/Tautulli/SABnzbd and Docker (through the proxy below). Hermes posts its activity to
+  # POST /api/events with LABSKY_EVENT_TOKEN (plugin labsky-feed), shown as the "jarvis" body orbiting the hermes container.
+  labsky:
+    image: ghcr.io/sufyan-motala/labsky:latest
+    container_name: labsky
+    restart: always
+    depends_on: [labsky-docker-proxy]
+    networks:
+      - homelab_net
+    ports:
+      - "9123:8080"
+    environment:
+      TZ: America/Toronto
+      LABSKY_SITE_NAME: homelab
+      DOCKER_HOST: tcp://labsky-docker-proxy:2375
+      PROMETHEUS_URL: http://prometheus:9090
+      LABSKY_PROMETHEUS_HOST_LABEL: host
+      SCRUTINY_URL: http://scrutiny:8080
+      SCRUTINY_HOST: the-ark
+      TAUTULLI_URL: http://tautulli:8181
+      TAUTULLI_API_KEY: ${TAUTULLI_API_KEY}
+      SABNZBD_URL: http://sabnzbd:8080
+      SABNZBD_API_KEY: ${SABNZBD_API_KEY}
+      LABSKY_AGENTS: jarvis@key:svc:hermes
+      LABSKY_EVENT_TOKEN: ${LABSKY_EVENT_TOKEN}
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  # Read-only Docker API for labsky: container list/stats, info and events only. No host port, no POST.
+  labsky-docker-proxy:
+    image: tecnativa/docker-socket-proxy:v0.5.0
+    container_name: labsky-docker-proxy
+    restart: always
+    networks:
+      - homelab_net
+    environment:
+      CONTAINERS: 1
+      INFO: 1
+      EVENTS: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
   binhex-krusader:
     image: binhex/arch-krusader:latest
     container_name: binhex-krusader

@@ -142,6 +142,7 @@ Real values live only in each Komodo Stack's **Environment**. Komodo writes them
 | `UNIFI_API_KEY` | ops | UniFi Network → Settings → Control Plane → Integrations |
 | `KOMODO_API_KEY`, `KOMODO_API_SECRET` | ops | Komodo → Settings → Users → `ai_agent` → New API Key |
 | `KRUSADER_VNC_PASSWORD` | ops | Chosen freely (Krusader web VNC) |
+| `LABSKY_EVENT_TOKEN` | ops, Hermes `/opt/data/.env` | Random (`openssl rand -hex 24`); lets Hermes's `labsky-feed` plugin post activity lines to labsky |
 | `MEDIACMS_DB_PASSWORD`, `MEDIACMS_ADMIN_PASSWORD` | mediacms | Chosen freely (Postgres password, MediaCMS `admin` login) |
 | `OPENROUTER_API_KEY` | ai, ai-services | OpenRouter → Keys (set a credit limit on it) |
 | `TELEGRAM_BOT_TOKEN` | ai | Telegram → @BotFather → `/newbot` |
@@ -201,6 +202,8 @@ Grouped by how often they change and what a restart breaks, so routine edits nev
 | node-exporter | 9100 (host network) | the-ark host metrics |
 | cadvisor | internal | Per-container CPU/RAM/network |
 | nvidia-gpu-exporter | internal | RTX 3060 Ti metrics (NVML, `utility` capability only) |
+| labsky | 9123 → 8080 | [labsky](https://github.com/sufyan-motala/labsky): the lab as a live 3D galaxy (for argus's screen). Reads Prometheus, Scrutiny, Tautulli, SABnzbd and Docker (via the proxy); Hermes posts its activity to `POST /api/events` (plugin `labsky-feed`, token `LABSKY_EVENT_TOKEN`). Read-only, LAN only |
+| labsky-docker-proxy | internal | `tecnativa/docker-socket-proxy`: read-only Docker API for labsky (containers, info, events; no POST) |
 
 ### `mediacms` — video hosting
 
