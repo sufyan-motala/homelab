@@ -210,7 +210,7 @@ panels += [
     # Time for oracle to answer a real query (blackbox dns probe: connect + request phases).
     stat("DNS reply", (16, y, 4, 3), [target('sum(probe_dns_duration_seconds{job="dns"}) * 1000')],
          unit="ms", decimals=1, thresholds=steps(GREEN, 50, YELLOW, 200, RED), graph=True),
-    stat("DNS fails", (20, y, 3, 3), [target(
+    stat("DNS fails", (20, y, 4, 3), [target(
         "100 * sum(rate(technitium_server_failure_total[15m])) / sum(rate(technitium_queries_total[15m]))")],
         unit="percent", decimals=1, thresholds=steps(GREEN, 1, YELLOW, 5, RED)),
 ]
