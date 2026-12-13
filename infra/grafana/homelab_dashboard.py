@@ -111,8 +111,11 @@ panels += [
          unit="bps", thresholds=steps(BLUE), graph=True),
     stat("Clients", (16, y, 4, 3), [target('sum(unpoller_site_users{subsystem=~"lan|wlan"})')],
          thresholds=steps(BLUE), decimals=0),
-    stat("DNS/min", (20, y, 4, 3), [target("sum(rate(technitium_queries_total[5m])) * 60")],
-         unit="short", decimals=0, thresholds=steps(BLUE), graph=True),
+    # Shows ALL UP, or one red tile per web service that is down (the extra series only exists when nothing is down).
+    stat("Health", (20, y, 4, 3), [target(
+        '(probe_success{job="http"} == 0) or on() label_replace(vector(1), "name", "ALL UP", "", "")', "{{name}}")],
+         mappings=[{"type": "value", "options": {"0": {"color": RED, "index": 0}, "1": {"color": GREEN, "index": 1}}}],
+         color_mode="background", text_mode="name", thresholds=steps(RED, 1, GREEN), text_size=22),
 ]
 
 # --- Row 2: servers table (h=6) ---
@@ -159,46 +162,51 @@ servers["transformations"] = [
 ]
 panels.append(servers)
 
-# --- Row 3: history (h=4) ---
+# --- Row 3: history (h=7) ---
 y += 6
 panels += [
-    timeseries("CPU", (0, y, 12, 4),
+    timeseries("CPU", (0, y, 12, 7),
                [target('100 * (1 - avg by (host) (rate(node_cpu_seconds_total{mode="idle"}[$__rate_interval])))',
                        "{{host}}")], unit="percent", max=100),
-    timeseries("Internet traffic", (12, y, 12, 4),
+    timeseries("Internet traffic", (12, y, 12, 7),
                [target("sum(unpoller_device_wan_receive_rate_bytes) * 8", "down", "A"),
                 target("sum(unpoller_device_wan_transmit_rate_bytes) * 8", "up", "B")], unit="bps"),
 ]
 
-# --- Row 4: the-ark detail (h=5) ---
-y += 4
-gpu = stat("the-ark GPU", (8, y, 8, 5), [
+# --- Row 4: the-ark storage (+ cache temp) and busiest containers (h=5) ---
+y += 7
+panels += [
+    bargauge("the-ark storage", (0, y, 12, 5), [
+        target('label_replace(label_replace(label_replace(100 * (1 - node_filesystem_avail_bytes{host="the-ark",'
+               ' mountpoint=~"/mnt/user|/mnt/cache|/boot"} / node_filesystem_size_bytes),'
+               ' "disk", "Array", "mountpoint", "/mnt/user"), "disk", "Cache", "mountpoint", "/mnt/cache"),'
+               ' "disk", "Flash", "mountpoint", "/boot")', "{{disk}}", "A"),
+        # Only the cache NVMe reports a temperature; the array disks have no exporter.
+        target('node_hwmon_temp_celsius{host="the-ark", chip="nvme_nvme0"}', "Cache temp", "B"),
+    ], unit="percent", thresholds=steps(GREEN, 80, YELLOW, 90, RED), min=0, max=100, decimals=0,
+        overrides=[by_ref("B", unit="celsius", max=80, thresholds=steps(GREEN, 55, YELLOW, 70, RED))]),
+    bargauge("Busiest containers", (12, y, 12, 5), [target(
+        'topk(5, sum by (name) (rate(container_cpu_usage_seconds_total{host="the-ark", name!=""}[2m])) * 100)',
+        "{{name}}", instant=True)], unit="percent", thresholds=steps(BLUE, 100, YELLOW, 300, RED),
+        decimals=0, min=0),
+]
+
+# --- Row 5: the-ark GPU as one thin strip (h=2) ---
+y += 5
+panels.append(stat("the-ark GPU", (0, y, 24, 2), [
     target("nvidia_smi_utilization_gpu_ratio * 100", "Load", "A"),
-    target("nvidia_smi_temperature_gpu", "Temp", "B"),
     target("100 * nvidia_smi_memory_used_bytes / nvidia_smi_memory_total_bytes", "VRAM", "C"),
+    target("nvidia_smi_temperature_gpu", "Temp", "B"),
     target("nvidia_smi_power_draw_watts", "Power", "D"),
 ], text_mode="value_and_name", overrides=[
     by_ref("A", unit="percent", decimals=0, thresholds=steps(GREEN, 80, YELLOW, 95, RED)),
     by_ref("B", unit="celsius", decimals=0, thresholds=steps(GREEN, 75, YELLOW, 85, RED)),
     by_ref("C", unit="percent", decimals=0, thresholds=steps(GREEN, 85, YELLOW, 95, RED)),
     by_ref("D", unit="watt", decimals=0, thresholds=steps(BLUE)),
-])
-panels += [
-    bargauge("the-ark storage", (0, y, 8, 5), [target(
-        'label_replace(label_replace(label_replace(100 * (1 - node_filesystem_avail_bytes{host="the-ark",'
-        ' mountpoint=~"/mnt/user|/mnt/cache|/boot"} / node_filesystem_size_bytes),'
-        ' "disk", "Array", "mountpoint", "/mnt/user"), "disk", "Cache", "mountpoint", "/mnt/cache"),'
-        ' "disk", "Flash", "mountpoint", "/boot")', "{{disk}}")],
-        unit="percent", thresholds=steps(GREEN, 80, YELLOW, 90, RED), min=0, max=100, decimals=0),
-    gpu,
-    bargauge("Busiest containers", (16, y, 8, 5), [target(
-        'topk(5, sum by (name) (rate(container_cpu_usage_seconds_total{host="the-ark", name!=""}[2m])) * 100)',
-        "{{name}}", instant=True)], unit="percent", thresholds=steps(BLUE, 100, YELLOW, 300, RED),
-        decimals=0, min=0),
-]
+]))
 
-# --- Row 5: network gear + DNS (h=3) ---
-y += 5
+# --- Row 6: network gear + DNS (h=3) ---
+y += 2
 panels += [
     stat("UniFi", (0, y, 12, 3), [target("unpoller_device_uptime_seconds > bool 0", "{{name}}")],
          mappings=[{"type": "value", "options": {"0": {"text": "OFFLINE", "color": RED},
@@ -214,40 +222,10 @@ panels += [
         "100 * sum(rate(technitium_server_failure_total[15m])) / sum(rate(technitium_queries_total[15m]))")],
         unit="percent", decimals=1, thresholds=steps(GREEN, 1, YELLOW, 5, RED)),
 ]
-
-# --- Rows 6-7: service health as widgets (h=3 each): a summary tile + Media tiles, then Services tiles + extra numbers.
-# The last 1-wide panel only carries the CSS below. ---
-y += 3
-HTTP = 'probe_success{job="http"}'
-MEDIA = "Plex|Sonarr|Radarr|Prowlarr|Bazarr|SABnzbd|Seerr|Tautulli"
-
-
-def tiles(title, grid, sel):
-    return stat(title, grid, [target(f'probe_success{{job="http", {sel}}}', "{{name}}")], mappings=UPDOWN,
-                color_mode="background", text_mode="name", thresholds=steps(RED, 1, GREEN), text_size=12)
-
-
-panels += [
-    stat("Health", (0, y, 4, 3), [target(f"count({HTTP} == 0) or vector(0)")],
-         mappings=[{"type": "range", "options": {"from": 0, "to": 0, "result": {"text": "ALL UP", "color": GREEN, "index": 0}}},
-                   {"type": "range", "options": {"from": 1, "to": 999, "result": {"text": "DOWN", "color": RED, "index": 1}}}],
-         color_mode="background", thresholds=steps(GREEN, 1, RED)),
-    tiles("Media", (5, y, 19, 3), f'name=~"{MEDIA}"'),
-]
-y += 3
-panels += [
-    tiles("Services", (0, y, 12, 3), f'name!~"{MEDIA}"'),
-    stat("Containers", (12, y, 4, 3), [target('count(container_last_seen{host="the-ark", name!=""})')],
-         decimals=0, thresholds=steps(BLUE)),
-    stat("Updates", (16, y, 4, 3), [target("sum(apt_upgrades_pending)")],
-         decimals=0, thresholds=steps(GREEN, 1, YELLOW, 25, ORANGE)),
-    stat("Disk temp", (20, y, 4, 3), [target("max(smartmon_temperature_celsius_raw_value or nvme_temperature_celsius)")],
-         unit="celsius", decimals=0, thresholds=steps(GREEN, 45, YELLOW, 55, RED)),
-]
 y += 3
 
-# Pure-black theme + no "Powered by Grafana" footer. Grafana has no setting for either, so a tiny invisible
-# text panel carries the CSS (needs GF_PANELS_DISABLE_SANITIZE_HTML in the ops compose).
+# Pure-black theme + no "Powered by Grafana" footer. Grafana has no setting for either, so an invisible
+# full-width text panel on the last row carries the CSS (needs GF_PANELS_DISABLE_SANITIZE_HTML in the ops compose).
 BLACK_CSS = (
     'html,body,#reactRoot,main,[class*="canvas-content"],[class*="page-scrollbar"],section,'
     '[data-testid^="data-testid Panel"]{background:#000!important}'
@@ -256,7 +234,7 @@ BLACK_CSS = (
     'div:has(> a[href*="grafana.com"]){display:none!important}'
 )
 panels.append({"id": next(_ids), "type": "text", "title": "", "transparent": True,
-               "gridPos": {"x": 4, "y": y - 6, "w": 1, "h": 3},
+               "gridPos": {"x": 0, "y": y, "w": 24, "h": 1},
                "options": {"mode": "html", "content": f"<style>{BLACK_CSS}</style>"}})
 
 dashboard = {
