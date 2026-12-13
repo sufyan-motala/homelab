@@ -2,7 +2,7 @@
 
 Host-level infrastructure as code for machines that are **not** Unraid containers. (Compose stacks for the-ark live in `../stacks/`.)
 
-All of it is **Ansible** (`ansible/`): it turns a freshly installed Debian box into the finished server (OS baseline, tuning, Docker, the host's role). Bare metal has no provisioning API, so there is no Terraform: each host sets its own static IP (outside the DHCP pool) and its DNS name comes from the `records` list in `stacks/network/technitium/configure.sh`. Rebuilding a host = reinstall Debian, then `ansible-playbook`.
+All of it is **Ansible** (`ansible/`): it turns a freshly installed Debian box into the finished server (OS baseline, tuning, Docker, the host's role). Bare metal has no provisioning API, so there is no Terraform: each host sets its own static IP (outside the DHCP pool) and its DNS name comes from the `records` list in `infra/technitium/configure.sh`. Rebuilding a host = reinstall Debian, then `ansible-playbook`.
 
 ## Hosts
 
@@ -82,7 +82,7 @@ cd infra/ansible
 ansible-galaxy collection install -r requirements.yml
 ansible-playbook playbooks/oracle.yml -e allow_reboot=true
 ```
-Roles: `base`, `tuning`, `static_ip`, `technitium` (official installer, then `stacks/network/technitium/configure.sh` against oracle: all DNS settings plus the `home.arpa` zone), `docker`, `nut` (skipped until the UPS USB cable is plugged in; re-run after), `node_exporter` (host metrics on :9100 for argus). Re-runs are idempotent; preview with `--check --diff`. Once oracle is the only DNS server, leave out `allow_reboot` and reboot at a quiet time; the playbook says when a reboot is pending.
+Roles: `base`, `tuning`, `static_ip`, `technitium` (official installer, then `infra/technitium/configure.sh` against oracle: all DNS settings plus the `home.arpa` zone), `docker`, `nut` (skipped until the UPS USB cable is plugged in; re-run after), `node_exporter` (host metrics on :9100 for argus). Re-runs are idempotent; preview with `--check --diff`. Once oracle is the only DNS server, leave out `allow_reboot` and reboot at a quiet time; the playbook says when a reboot is pending.
 
 **Phase 3: Test before cutover.** From your Mac: `dig @192.168.1.2 example.com`, `dig @192.168.1.2 oracle.home.arpa`; for the UPS, `docker exec nut-upsd upsc ups@localhost` on oracle.
 

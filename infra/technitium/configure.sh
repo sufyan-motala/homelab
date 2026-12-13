@@ -3,9 +3,9 @@
 # Technitium stores settings in its own data file (no declarative config), so this script
 # is the source of truth. Run it after a fresh install, or against a new DNS server to make it identical.
 #
-# Usage: stacks/network/technitium/configure.sh [host]   (default host: 192.168.1.201)
+# Usage: infra/technitium/configure.sh [host]   (default host: 192.168.1.2, oracle)
 # Needs TECHNITIUM_ADMIN_PASSWORD, from the environment or the repo-root .env.
-# oracle (192.168.1.2) gets it from Ansible (infra/ansible/roles/technitium).
+# Ansible (infra/ansible/roles/technitium) runs it against oracle.
 #
 # Goal: lowest latency, no ad blocking. Also owns the local zone home.arpa (bottom of the file).
 # Forwarders were picked by measured latency from this network (2026-12-03):
@@ -14,9 +14,9 @@
 # Quad9 22/25, OpenDNS 16/38, AdGuard 61/68. Cached answers 0ms; a miss costs only the upstream RTT.
 set -euo pipefail
 
-HOST="${1:-192.168.1.201}"
+HOST="${1:-192.168.1.2}"
 API="http://${HOST}:5380/api"
-ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 if [ -z "${TECHNITIUM_ADMIN_PASSWORD:-}" ] && [ -f "$ROOT/.env" ]; then
   set -a; . "$ROOT/.env"; set +a
 fi

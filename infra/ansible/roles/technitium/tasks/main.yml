@@ -80,10 +80,10 @@
       changed_when: true
 
 # All DNS settings (forwarders, cache, serve-stale...) come from one script shared by every DNS
-# server: stacks/network/technitium/configure.sh. Runs from your machine against oracle's API.
+# server: infra/technitium/configure.sh. Runs from your machine against oracle's API.
 - name: Apply DNS settings (configure.sh)
   ansible.builtin.command:
-    cmd: "{{ playbook_dir }}/../../../stacks/network/technitium/configure.sh {{ ansible_host }}"
+    cmd: "{{ playbook_dir }}/../../technitium/configure.sh {{ ansible_host }}"
   environment:
     TECHNITIUM_ADMIN_PASSWORD: "{{ technitium_admin_password }}"
   delegate_to: localhost

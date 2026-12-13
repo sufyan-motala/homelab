@@ -2,7 +2,7 @@
 
 Infrastructure-as-code for my homelab. This repo holds the Docker Compose stacks running on **the-ark**, deployed by [Komodo](https://komo.do).
 
-> Last verified against the live server: 2026-12-09
+> Last verified against the live server: 2026-12-13
 
 ## Overview
 
@@ -30,7 +30,7 @@ UDM Pro (192.168.1.1) ── gateway, UniFi Network 11.1
 | Component | Setting |
 | --- | --- |
 | Clients | Get **`192.168.1.2` (Technitium on oracle) as their only DNS server** via UDM DHCP |
-| Technitium (oracle) | Forwards over UDP to Cloudflare + Google (all four addresses raced on every miss), big cache (min TTL 300s) with prefetch and instant serve-stale, no blocking, no local DNSSEC. All settings in `stacks/network/technitium/configure.sh` |
+| Technitium (oracle) | Forwards over UDP to Cloudflare + Google (all four addresses raced on every miss), big cache (min TTL 300s) with prefetch and instant serve-stale, no blocking, no local DNSSEC. All settings in `infra/technitium/configure.sh` |
 | UDM Pro | Upstream (WAN) DNS `1.1.1.1` / `8.8.8.8`. Only used by the UDM itself |
 | the-ark host | Uses `192.168.1.1` (static, in Unraid network settings). Keep it that way, so the-ark can resolve while Docker is down |
 | IPv6 | Disabled on the Default network, so clients can't bypass Technitium via the UDM's IPv6 DNS |
@@ -101,6 +101,8 @@ Komodo `config_files` (set in each Stack's config in Komodo, not in this repo):
 | Stack | File | Restarts |
 | --- | --- | --- |
 | ops | `homepage/bookmarks.yaml`, `docker.yaml`, `services.yaml`, `settings.yaml`, `widgets.yaml` | homepage |
+| ops | `monitoring/prometheus.yml`, `monitoring/blackbox.yml` | prometheus, blackbox |
+| ops | `monitoring/grafana/provisioning/datasources/datasource.yml`, `monitoring/grafana/provisioning/dashboards/provider.yml` | grafana |
 | media | `recyclarr.yml` | recyclarr |
 | mediacms | `local_settings.py` | mediacms |
 | ai-services | `searxng/settings.yml` | searxng |
@@ -121,36 +123,38 @@ Komodo's own database lives in Docker named volumes (`komodo_mongo-data`) inside
 
 ## Secrets
 
-Real values live only in each Komodo Stack's **Environment**. Komodo writes them to that stack's `.env` at deploy time, and compose substitutes `${VAR}`. Nothing secret is committed. To add one: add it to the stack's Environment in Komodo **before** pushing the compose change that uses it, then add a row here.
+Real values live only in each Komodo Stack's **Environment**. Komodo writes them to that stack's `.env` at deploy time, and compose substitutes `${VAR}`. Nothing secret is committed. To add one: add it to the Environment of **each stack that reads it** in Komodo **before** pushing the compose change that uses it, then add a row here.
 
-`scripts/sync-env.sh` merges every stack's Environment into the gitignored repo-root `.env`, used for managing the lab from a workstation. Only `KOMODO_API_KEY` / `KOMODO_API_SECRET` are entered there by hand (template: `.env.example`). A key in several stacks must have the same value in each, or the sync refuses. The `ai` stack holds every key (see [`ai`](#ai--ai-agent)), so it's in every row below as well. `.env` values are shell-quoted, so `. ./.env` is safe with any characters.
+**A key belongs only in a stack whose compose (or mounted config) references it**, plus the `ai` stack when Hermes or its scripts read it. The `ai` stack is *not* a copy of everything: Hermes loads its whole Environment (`env_file: .env`), so every extra key there is access it doesn't need. Before adding a key to `ai`, name the script, plugin or documented API call that reads it.
+
+`scripts/sync-env.sh` merges every stack's Environment into the gitignored repo-root `.env`, used for managing the lab from a workstation. Only `KOMODO_API_KEY` / `KOMODO_API_SECRET` are entered there by hand (template: `.env.example`). A key in several stacks must have the same value in each, or the sync refuses. `.env` values are shell-quoted, so `. ./.env` is safe with any characters.
 
 | Key | Stack(s) | Where the value comes from |
 | --- | --- | --- |
-| `TECHNITIUM_ADMIN_PASSWORD` | ai | Admin password of oracle's Technitium (`configure.sh` and Ansible log in with it; no stack deploys it) |
-| `CLOUDFLARE_TUNNEL_TOKEN` | network | Cloudflare Zero Trust → Networks → Tunnels → the tunnel → token |
+| `TECHNITIUM_ADMIN_PASSWORD` | ai | Admin password of oracle's Technitium (`infra/technitium/configure.sh` and Ansible log in with it; no stack deploys it) |
+| `CLOUDFLARE_TUNNEL_TOKEN` | network | Cloudflare Zero Trust → Networks → Tunnels → the tunnel → token (passed to cloudflared as `TUNNEL_TOKEN`, not on the command line) |
 | `SONARR_API_KEY`, `RADARR_API_KEY` | media, ops, ai | Sonarr / Radarr → Settings → General → API Key (recyclarr reads them via `!env_var` in `recyclarr.yml`) |
 | `RECYCLARR_API_KEY` | media | Recyclarr's own key for its built-in API (port 7982 inside the container). Not a Sonarr/Radarr key |
 | `PROWLARR_API_KEY`, `BAZARR_API_KEY` | ops, ai | Settings → General → API Key |
-| `SABNZBD_API_KEY` | ops, ai | SABnzbd → Config → General → API Key |
-| `TAUTULLI_API_KEY` | ops, ai | Tautulli → Settings → Web Interface → API Key |
+| `SABNZBD_API_KEY` | ops, ai | SABnzbd → Config → General → API Key (also read by labsky) |
+| `TAUTULLI_API_KEY` | ops, ai | Tautulli → Settings → Web Interface → API Key (also read by labsky) |
 | `SEERR_API_KEY` | ops, ai | Seerr → Settings → General → API Key |
 | `PLEX_TOKEN` | ops, ai | `PlexOnlineToken` in `/mnt/user/appdata/binhex-plex/Plex Media Server/Preferences.xml` |
-| `HASS_TOKEN` | ops | Home Assistant → Profile → Security → Long-lived access tokens |
+| `HASS_TOKEN` | ops, ai | Home Assistant → Profile → Security → Long-lived access tokens |
 | `TECHNITIUM_TOKEN` | ops | Token on **oracle**'s Technitium (http://192.168.1.2:5380 → Administration → Sessions → Create Token, named `homepage`) |
 | `UNRAID_API_KEY` | ops, ai | Unraid → Settings → Management Access → API Keys (Viewer role) |
-| `UNIFI_API_KEY` | ops | UniFi Network → Settings → Control Plane → Integrations |
-| `KOMODO_API_KEY`, `KOMODO_API_SECRET` | ops | Komodo → Settings → Users → `ai_agent` → New API Key |
+| `UNIFI_API_KEY` | ops, ai | UniFi Network → Settings → Control Plane → Integrations |
+| `KOMODO_API_KEY`, `KOMODO_API_SECRET` | ops, ai | Komodo → Settings → Users → `ai_agent` → New API Key |
 | `KRUSADER_VNC_PASSWORD` | ops | Chosen freely (Krusader web VNC) |
-| `LABSKY_EVENT_TOKEN` | ops, Hermes `/opt/data/.env` | Random (`openssl rand -hex 24`); lets Hermes's `labsky-feed` plugin post activity lines to labsky |
+| `LABSKY_EVENT_TOKEN` | ops; Hermes's own `/opt/data/.env` | Random (`openssl rand -hex 24`); lets Hermes's `labsky-feed` plugin post activity lines to labsky. Must match in both places |
 | `MEDIACMS_DB_PASSWORD`, `MEDIACMS_ADMIN_PASSWORD` | mediacms | Chosen freely (Postgres password, MediaCMS `admin` login) |
 | `OPENROUTER_API_KEY` | ai, ai-services | OpenRouter → Keys (set a credit limit on it) |
 | `TELEGRAM_BOT_TOKEN` | ai | Telegram → @BotFather → `/newbot` |
 | `TELEGRAM_ALLOWED_USERS` | ai | Your Telegram user ID(s), comma-separated (e.g. from @userinfobot). Not secret, but kept out of this public repo |
 | `HERMES_WEB_PASSWORD`, `HERMES_WEB_SECRET` | ai | Chosen freely (Hermes webapp `admin` login); secret = `openssl rand -base64 32` |
-| `HONCHO_DB_PASSWORD` | ai, ai-services | Chosen freely (`openssl rand -hex 24`). Honcho's Postgres password, applied on first start only |
+| `HONCHO_DB_PASSWORD` | ai-services | Chosen freely (`openssl rand -hex 24`). Honcho's Postgres password, applied on first start only |
 | `SEARXNG_SECRET` | ai-services | Chosen freely (`openssl rand -hex 32`). SearXNG's server secret key |
-| `HOMELAB_GITHUB_TOKEN` | ai | GitHub → Settings → Developer settings → Fine-grained tokens. Repos: `homelab`, `jarvis-vault`; permission Contents read/write. Lets Hermes push. Not named `GITHUB_TOKEN`: Hermes hides that name from its tools |
+| `HOMELAB_GITHUB_TOKEN` | ai | GitHub → Settings → Developer settings → Fine-grained tokens. Repos: `homelab`, `jarvis-vault` (plus the project repos Hermes ships); permission Contents read/write. Lets Hermes push. Not named `GITHUB_TOKEN`: Hermes hides that name from its tools |
 | `GARMIN_PERSONAL_API_KEY` | ai | Garmin personal API key, used by Hermes's tools |
 
 ## Stacks
@@ -222,11 +226,10 @@ Kept to Hermes alone on purpose: redeploying `ai` restarts Hermes (and the Teleg
 | Service | Port | Purpose |
 | --- | --- | --- |
 | hermes | 9121 → 9120 (webapp) | [Hermes Agent](https://hermesagent.com) (Nous Research). LLM via the Claude subscription (OpenRouter is fallback only); chat in the webapp (LAN, basic auth `admin`) or Telegram (allowlisted users only) |
-| usage | 9122 → 8080 | Dashboard, in the `ai-services` stack (`stacks/ai-services/usage/app.py`, stdlib Python on `python:3-alpine`): Claude subscription limits (Anthropic OAuth usage endpoint, using Hermes's `.credentials.json` mounted read-only) , Claude API-equivalent cost (Claude account usage only, no OpenRouter; estimated from Hermes `state.db` by the `usage-export` cron into `/mnt/user/appdata/hermes/usage-export`, mounted read-only) and OpenRouter credits (`/credits`, falling back to `/key`). All amounts shown in CAD (USD→CAD via frankfurter.app, cached 12h). LAN only, no auth, cached 60s |
 
 - State and config in `/mnt/user/appdata/hermes` (`config.yaml`, `.env`, `SOUL.md`, memories, skills, sessions). Hermes owns these files and migrates them on upgrade, so they are not in this repo. Change settings with `docker exec hermes hermes config set <key> <value>`.
-- Settings applied there: `model.provider claude-subscription-directsdk-experimental` + `model.default sonnet` (`fallback_providers`: OpenRouter `anthropic/claude-sonnet-5.5`; every `auxiliary.*` task pinned to the subscription), `webapp.enabled/host 0.0.0.0/port 9120`, `memory.provider honcho`, and `terminal.env_passthrough` listing every key in [Secrets](#secrets) that Hermes doesn't block (below).
-- **The `ai` stack's Komodo Environment is the master list: it holds every key in [Secrets](#secrets)**, and `hermes` loads them all (`env_file: .env`). When you add a secret anywhere, add it to `ai` too, then redeploy `ai` and append it to `terminal.env_passthrough`. Its tools run inside its own container (no Docker socket, no `/mnt/user` mount), but the keys include Komodo admin, Home Assistant, UniFi, Technitium admin and the Cloudflare tunnel token, so Hermes can manage the whole lab through their APIs.
+- Settings applied there: `model.provider claude-subscription-directsdk-experimental` + `model.default sonnet` (`fallback_providers`: OpenRouter `anthropic/claude-sonnet-5.5`; every `auxiliary.*` task pinned to the subscription), `webapp.enabled/host 0.0.0.0/port 9120`, `memory.provider honcho`, and `terminal.env_passthrough` (names of `ai` keys exposed to its tools; not a security boundary, Hermes only blocks its own provider keys).
+- **The `ai` stack's Komodo Environment is Hermes's key set**, not a master list (see [Secrets](#secrets)): `hermes` loads all of it (`env_file: .env`). Its tools run inside its own container (no Docker socket, no `/mnt/user` mount), but the keys include Komodo admin, Home Assistant, UniFi and Technitium admin, so Hermes can manage the lab through their APIs. When you add a key anywhere, add it to `ai` only if Hermes reads it, then redeploy `ai` (restarts Hermes).
 - ⚠️ `HOMELAB_GITHUB_TOKEN` lets Hermes push to this repo's `main`, which Komodo deploys automatically. So Hermes (or anyone who reaches it through Telegram or the webapp) can deploy any container, which amounts to root on the-ark, and can take DNS down. Chosen deliberately; to undo it, scope the token to `jarvis-vault` only.
 - Never run two Hermes containers on the same data directory.
 - Hermes keeps credentials it uses itself out of its terminal and `execute_code` tools, and `env_passthrough` can't override that: `HASS_TOKEN`, `OPENROUTER_API_KEY`, `TELEGRAM_BOT_TOKEN`, `GITHUB_TOKEN`/`GH_TOKEN`, `HERMES_DASHBOARD_*` and other provider/platform keys. To give its tools such a value, use another name (hence `HOMELAB_GITHUB_TOKEN`). Check a name with `docker exec hermes /opt/hermes/.venv/bin/python -c 'import terminal_backends.local_env_policy as p; print("NAME" in p._HERMES_PROVIDER_ENV_BLOCKLIST)'`.
@@ -235,7 +238,7 @@ Kept to Hermes alone on purpose: redeploying `ai` restarts Hermes (and the Teleg
 
 ### `ai-services` — services Hermes uses
 
-All internal-only (no host ports) on the `homelab` network. Redeploying this stack never restarts Hermes, but briefly interrupts its memory, voice and search.
+Internal-only on the `homelab` network, except the `usage` dashboard (LAN port 9122). Redeploying this stack never restarts Hermes, but briefly interrupts its memory, voice and search.
 
 | Service | Port | Purpose |
 | --- | --- | --- |
@@ -247,6 +250,7 @@ All internal-only (no host ports) on the `homelab` network. Redeploying this sta
 | honcho-db | — | Postgres 15 + pgvector for Honcho, data in `/mnt/user/appdata/honcho/postgres` |
 | honcho-redis | — | Honcho cache, data in `/mnt/user/appdata/honcho/redis` |
 | searxng | — (internal `:8080`) | [SearXNG](https://github.com/searxng/searxng) metasearch, JSON API at `http://searxng:8080/search?q=...&format=json`. Settings in `stacks/ai-services/searxng/settings.yml` (a Komodo `config_file`), secret from `SEARXNG_SECRET`. Hermes uses it as its `web_search` backend via `SEARXNG_URL` (compose env, `ai` stack) + `web.search_backend searxng` |
+| usage | 9122 → 8080 | Hermes usage dashboard (`stacks/ai-services/usage/app.py`, stdlib Python on `python:3-alpine`): Claude subscription limits (Anthropic OAuth usage endpoint, using Hermes's `.credentials.json` mounted read-only) , Claude API-equivalent cost (Claude account usage only, no OpenRouter; estimated from Hermes `state.db` by the `usage-export` cron into `/mnt/user/appdata/hermes/usage-export`, mounted read-only) and OpenRouter credits (`/credits`, falling back to `/key`). All amounts shown in CAD (USD→CAD via frankfurter.app, cached 12h). LAN only, no auth, cached 60s |
 
 - Honcho has no host ports and auth is off. It is reachable only from the `homelab` network (`http://honcho-api:8000`). Its LLM (`openai/gpt-5.4-mini`) and embedding (`openai/text-embedding-3-small`) calls use `OPENROUTER_API_KEY`. Hermes points at it via `/mnt/user/appdata/hermes/honcho.json` (`baseUrl`). `pg15` is pinned: a major upgrade needs a dump/restore.
 - Voice: `kokoro` and `speaches` have no host ports. Hermes reaches STT through `STT_OPENAI_BASE_URL`/`STT_OPENAI_MODEL` (compose env, `ai` stack) and TTS through `tts.openai.base_url http://kokoro:8880/v1` + `tts.openai.voice bm_george` (set with `hermes config set`; `tts.provider openai`, `stt.provider openai`). `VOICE_TOOLS_OPENAI_KEY` is a placeholder, not a secret.
@@ -275,23 +279,37 @@ WireGuard is UDP, so it can't use the Cloudflare Tunnel. It is the one exception
 
 First start (image `wg-easy:15`, a major-version pin like `pg15`) shows a setup wizard: create the admin account, then under Admin → Config set Host `sufyan.ddns.net`, Port `51820`, and under Admin → Interface/Defaults set DNS `192.168.1.2` and Allowed IPs `0.0.0.0/0, ::/0` (full tunnel). Clients, keys and settings live in `/mnt/user/appdata/wg-easy` (back it up; it holds private keys).
 
+## Projects hosted from this lab
+
+Apps I build are separate repos; this repo only runs their images. All three are tracked by Hermes's `coder` profile (backlog, quality pipeline, PRs).
+
+| Project | Repo | Status on the-ark |
+| --- | --- | --- |
+| labsky | [sufyan-motala/labsky](https://github.com/sufyan-motala/labsky) | Running (`ops` stack, port 9123, `ghcr.io/sufyan-motala/labsky:latest`) |
+| transactions | [sufyan-motala/transactions](https://github.com/sufyan-motala/transactions) | Not hosted yet (to be self-hosted here) |
+| tablewatch | [sufyan-motala/tablewatch](https://github.com/sufyan-motala/tablewatch) | Not hosted (not needed for now) |
+
 ## Repo layout
 
 ```text
 stacks/                  # one dir per Komodo stack, each with compose.yaml
 ├── network/             # cloudflared, wg-easy; creates the `homelab` network
-│   └── technitium/      # configure.sh: applies DNS settings to oracle's Technitium via API (run by Ansible)
 ├── media/               # plex, *arrs, sabnzbd, seerr, tautulli
 │   └── recyclarr.yml
 ├── home/                # homeassistant, scrypted
-├── ops/                 # homepage, scrutiny, krusader, monitoring (prometheus, grafana, exporters)
+├── ops/                 # homepage, scrutiny, krusader, labsky, monitoring (prometheus, grafana, exporters)
 │   ├── homepage/        # mounted into the homepage container
 │   └── monitoring/      # prometheus.yml, blackbox.yml, Grafana provisioning + dashboards
 ├── mediacms/
 │   └── local_settings.py
 ├── ai/                  # hermes (Hermes Agent)
 └── ai-services/         # honcho, voice (kokoro, speaches), ollama, searxng, usage
+    ├── searxng/settings.yml
     └── usage/app.py     # usage dashboard, mounted into the usage container
+infra/                   # bare-metal hosts, built with Ansible (see infra/README.md)
+├── ansible/             # oracle (DNS, NUT) and argus (rack screen) playbooks + roles
+├── technitium/          # configure.sh: applies DNS settings to oracle's Technitium via API (run by Ansible)
+└── grafana/             # homelab_dashboard.py: generates the Homelab dashboard JSON shown on argus
 scripts/
 └── sync-env.sh          # rebuilds local .env from Komodo
 .env.example             # template for .env (just the Komodo key; sync-env.sh fills the rest)

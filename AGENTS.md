@@ -30,6 +30,7 @@ Infrastructure-as-code for a personal homelab: the-ark (Unraid, all services) pl
 | SABnzbd | `:8081/api?mode=...&output=json&apikey=$SABNZBD_API_KEY` |
 | Tautulli | `:8181/api/v2?cmd=...&apikey=$TAUTULLI_API_KEY` |
 | Seerr | `:5055/api/v1`, header `X-Api-Key` (`SEERR_API_KEY`) |
+| labsky | <http://192.168.1.201:9123> (`/healthz`, `/api/snapshot`); `POST /api/events` with `Authorization: Bearer $LABSKY_EVENT_TOKEN`. App source is its own repo |
 
 Keys are in the gitignored repo-root `.env`, generated from Komodo by `scripts/sync-env.sh` (see [Secrets in README.md](README.md#secrets)). Load without printing: `set -a; . ./.env; set +a`. Never echo, log or commit values, and keep them out of command labels and error messages (e.g. don't interpolate a key into a string that a failing script would print).
 
@@ -55,7 +56,7 @@ Before pushing:
 
 - Validate: `docker compose -f stacks/<stack>/compose.yaml config -q` (with dummy values for `${VAR}`s).
 - A full redeploy runs `docker compose pull`, so **every `:latest` container in that stack updates and restarts** (Plex included). Tell the user. Any `network` redeploy takes **DNS down for the whole LAN**.
-- New secret: add it to the stack's Environment in Komodo **first**, and to the `ai` stack's (it holds every key), then add a row to the README Secrets table and the name to Hermes's `terminal.env_passthrough` (unless Hermes blocks the name; see the `ai` section in README).
+- New secret: add it to the Environment in Komodo of **each stack whose compose reads it**, first. Add it to the `ai` stack only if Hermes or its scripts actually read it (that stack is Hermes's key set, not a master copy; extra keys there are extra access). Then add a row to the README Secrets table. Remove a key from every stack that no longer reads it.
 - New mounted config file: add it to the stack's `config_files` in Komodo (`UpdateStack`; the list is replaced whole, so read it and append), with `services` and `requires: Restart`, and to the README table.
 - New file under `ops/homepage/`: Homepage generates missing files (e.g. `custom.css`) in the server checkout, and Komodo's `git pull --rebase` fails if an untracked file sits where a tracked one is added. Check `ssh the-ark 'git -C /etc/komodo/stacks/ops status --short'`. On a clash, add the path to that checkout's `.git/info/exclude` (with approval).
 
@@ -71,9 +72,9 @@ Never run `docker compose up` by hand on the-ark (it creates a second compose pr
 - Shared network `homelab`, created by `network`; other stacks join it with `name: homelab`, `external: true`. Set `container_name` explicitly: Homepage widgets and inter-service URLs (e.g. `http://sonarr:8989`) depend on it.
 - Config: `/mnt/user/appdata/<service>:/config`. Media and downloads: `/mnt/user/data` (single mount, for hardlinks).
 - `PUID=99`, `PGID=100`, `TZ=America/Toronto` (the `x-common-env` anchor in `media`). GPU: `deploy.resources.reservations.devices` with `driver: nvidia`.
-- Use `:latest` (or the rolling equivalent). Don't pin or suggest pinning; the owner wants updates on redeploy. Exception: major-version tags that need manual migration (e.g. `postgres:15-alpine`).
+- Use `:latest` (or the rolling equivalent). Don't pin or suggest pinning; the owner wants updates on redeploy. Exceptions: major-version tags that need manual migration (`postgres:15-alpine`, `wg-easy:15`), `ollama` (pinned on request: private-data LLM), `docker-socket-proxy` (security boundary).
 - Adding a service: also add it to `stacks/ops/homepage/services.yaml` and the README tables.
-- Technitium settings: edit and re-run `stacks/network/technitium/configure.sh`, never the web UI. It targets oracle (`192.168.1.2`); pass the host as the first argument.
+- Technitium settings: edit and re-run `infra/technitium/configure.sh`, never the web UI. It targets oracle (`192.168.1.2`) by default; pass another host as the first argument.
 - Public exposure only via the Cloudflare Tunnel (routes in the Cloudflare dashboard, pointing at host ports), never UDM port forwards.
 
 ## Safety rules on the-ark
@@ -89,7 +90,9 @@ Never touch:
 - Array start/stop, disk formatting, `mdcmd`, `docker system prune`, or volume removal. Image cleanup is automated (Komodo `docker-cleanup` procedure).
 - Komodo's own stack (`/mnt/user/appdata/komodo`) or its `mongo` container.
 
+## Projects
+Hermes's `coder` profile maintains three app repos that this lab runs or will run: `labsky` (hosted in `ops`), `transactions` (to be hosted) and `tablewatch` (not hosted). Their code is not here; this repo holds only the compose service and its config. See "Projects hosted from this lab" in `README.md`.
+
 ## Repo pushes by routines
 Routines commit to `jarvis/*` branches. `/opt/data/scripts/gated-push.sh` (no_agent cron, every 10 min) validates (rebase onto main, YAML parse, secret scan, protected paths, size) and fast-forwards `main`, then reports with a revert line. No PRs.
 
-<!-- gated-push verified via cron -->
