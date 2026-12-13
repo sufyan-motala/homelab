@@ -52,12 +52,12 @@ def panel(kind, title, grid, targets, unit=None, thresholds=None, mappings=None,
             "options": options or {}}
 
 
-def stat(title, grid, targets, color_mode="value", text_mode="auto", graph=False, text_size=None, **kw):
+def stat(title, grid, targets, color_mode="value", text_mode="auto", graph=False, text_size=None, title_size=None, **kw):
     opts = {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False},
             "colorMode": color_mode, "graphMode": "area" if graph else "none", "textMode": text_mode,
             "justifyMode": "center", "orientation": "auto", "wideLayout": True, "showPercentChange": False}
     if text_size:
-        opts["text"] = {"valueSize": text_size}
+        opts["text"] = {"valueSize": text_size, **({"titleSize": title_size} if title_size else {})}
     return panel("stat", title, grid, targets, options=opts, **kw)
 
 
@@ -191,14 +191,14 @@ panels += [
         decimals=0, min=0),
 ]
 
-# --- Row 5: the-ark GPU as one thin strip (h=2) ---
+# --- Row 5: the-ark GPU as one thin strip (h=3) ---
 y += 5
-panels.append(stat("the-ark GPU", (0, y, 24, 2), [
+panels.append(stat("the-ark GPU", (0, y, 24, 3), [
     target("nvidia_smi_utilization_gpu_ratio * 100", "Load", "A"),
     target("100 * nvidia_smi_memory_used_bytes / nvidia_smi_memory_total_bytes", "VRAM", "C"),
     target("nvidia_smi_temperature_gpu", "Temp", "B"),
     target("nvidia_smi_power_draw_watts", "Power", "D"),
-], text_mode="value_and_name", overrides=[
+], text_mode="value_and_name", text_size=26, title_size=15, overrides=[
     by_ref("A", unit="percent", decimals=0, thresholds=steps(GREEN, 80, YELLOW, 95, RED)),
     by_ref("B", unit="celsius", decimals=0, thresholds=steps(GREEN, 75, YELLOW, 85, RED)),
     by_ref("C", unit="percent", decimals=0, thresholds=steps(GREEN, 85, YELLOW, 95, RED)),
@@ -206,7 +206,7 @@ panels.append(stat("the-ark GPU", (0, y, 24, 2), [
 ]))
 
 # --- Row 6: network gear + DNS (h=3) ---
-y += 2
+y += 3
 panels += [
     stat("UniFi", (0, y, 12, 3), [target("unpoller_device_uptime_seconds > bool 0", "{{name}}")],
          mappings=[{"type": "value", "options": {"0": {"text": "OFFLINE", "color": RED},
