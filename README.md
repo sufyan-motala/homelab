@@ -259,11 +259,12 @@ Internal-only on the `homelab` network, except the `usage` dashboard (LAN port 9
 
 ### `apps` — my own projects
 
-Apps built from my own repos, each published as an image by that repo's CI. Kept out of `ops` so an app redeploy never restarts monitoring or Homepage. LAN only (no Cloudflare route).
+Apps built from my own repos, each published as an image by that repo's CI. Kept out of `ops` so an app redeploy never restarts monitoring or Homepage. LAN only, except `transactions-demo` (public through the Cloudflare Tunnel).
 
 | Service | Port | Purpose |
 | --- | --- | --- |
 | transactions | 9124 → 8000 | [transactions](https://github.com/sufyan-motala/transactions): self-hosted bank-transaction viewer (SimpleFIN). Runs as `99:100`; SQLite in `/mnt/user/appdata/transactions` (back it up; holds encrypted bank credentials). Open self-registration, so it must stay LAN only. `TRANSACTIONS_SECRET_KEY` must never change |
+| transactions-demo | none (tunnel only) | Public demo of transactions (`DEMO_MODE=true`): a throwaway sandbox of sample data per visitor, no accounts, no outbound requests, data on tmpfs (256 MB). Cloudflare Tunnel route → `http://transactions-demo:8000`. Trusts `X-Forwarded-For` from the `homelab` network (172.20.0.0/16) |
 
 ### `komodo` (not in repo)
 
@@ -295,7 +296,7 @@ Apps I build are separate repos; this repo only runs their images. All three are
 | Project | Repo | Status on the-ark |
 | --- | --- | --- |
 | labsky | [sufyan-motala/labsky](https://github.com/sufyan-motala/labsky) | Running (`ops` stack, port 9123, `ghcr.io/sufyan-motala/labsky:latest`) |
-| transactions | [sufyan-motala/transactions](https://github.com/sufyan-motala/transactions) | Running (`apps` stack, port 9124, `sufyanmotala/transactions-web:latest` from Docker Hub). LAN only |
+| transactions | [sufyan-motala/transactions](https://github.com/sufyan-motala/transactions) | Running (`apps` stack, port 9124, `sufyanmotala/transactions-web:latest` from Docker Hub). LAN only; public demo as `transactions-demo` (tunnel only) |
 | tablewatch | [sufyan-motala/tablewatch](https://github.com/sufyan-motala/tablewatch) | Not hosted (not needed for now) |
 
 ## Repo layout

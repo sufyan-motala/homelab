@@ -1,5 +1,6 @@
 # Apps stack: the owner's own projects, each built and published from its own repo (CI pushes the image).
-# Kept apart from `ops` so an app redeploy never restarts monitoring or Homepage. LAN only: no Cloudflare route.
+# Kept apart from `ops` so an app redeploy never restarts monitoring or Homepage. LAN only, except transactions-demo
+# (public via the Cloudflare Tunnel: cloudflared reaches it over the homelab network, no published port).
 
 services:
   # transactions: self-hosted bank-transaction viewer (github.com/sufyan-motala/transactions, SimpleFIN).
@@ -23,6 +24,30 @@ services:
       resources:
         limits:
           memory: 512M
+
+  # transactions-demo: public demo of the same app (DEMO_MODE): every visitor gets a throwaway sandbox of sample data,
+  # no accounts, no outbound requests. Refuses to start over a real database, and keeps nothing (tmpfs).
+  # Cloudflare Tunnel route: http://transactions-demo:8000 (no host port on purpose).
+  transactions-demo:
+    image: sufyanmotala/transactions-web:latest
+    container_name: transactions-demo
+    restart: always
+    networks:
+      - homelab_net
+    environment:
+      DEMO_MODE: "true" # no SECRET_KEY: a random one per start; sandboxes just reset on restart
+      TZ: America/Toronto
+      SECURE_COOKIES: "true" # served over HTTPS by Cloudflare
+      SYNC_INTERVAL_MINUTES: "0" # sandboxes live 24 h; the refresh button still works
+      # Only cloudflared (whose IP on this network isn't fixed) and other homelab containers can reach it, so trust the
+      # network's X-Forwarded-For (Cloudflare appends the visitor's IP) for the per-visitor limits.
+      TRUSTED_PROXIES: 172.20.0.0/16
+    tmpfs:
+      - /data:size=256m,mode=1777
+    deploy:
+      resources:
+        limits:
+          memory: 384M
 
 networks:
   homelab_net:
