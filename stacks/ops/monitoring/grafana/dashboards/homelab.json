@@ -2424,7 +2424,7 @@
       },
       "options": {
         "mode": "html",
-        "content": "<style>html,body,#reactRoot,main,[class*=\"canvas-content\"],[class*=\"page-scrollbar\"],section,[data-testid^=\"data-testid Panel\"]{background:#000!important}section:has(style){visibility:hidden!important}section,[data-testid^=\"data-testid Panel\"]{border-color:#1c1c1c!important}div:has(> a[href*=\"grafana.com\"]){display:none!important}</style>"
+        "content": "<style>html,body,#reactRoot,main,[class*=\"canvas-content\"],[class*=\"page-scrollbar\"],section,[data-testid^=\"data-testid Panel\"]{background:#000!important}section:has(style){opacity:0!important}section,[data-testid^=\"data-testid Panel\"]{border-color:#1c1c1c!important}div:has(> a[href*=\"grafana.com\"]){display:none!important}</style>"
       }
     }
   ]
