@@ -111,7 +111,7 @@ panels += [
          unit="bps", thresholds=steps(BLUE), graph=True),
     stat("Clients", (16, y, 4, 3), [target('sum(unpoller_site_users{subsystem=~"lan|wlan"})')],
          thresholds=steps(BLUE), decimals=0),
-    stat("DNS / min", (20, y, 4, 3), [target("sum(rate(technitium_queries_total[5m])) * 60")],
+    stat("DNS / min", (20, y, 3, 3), [target("sum(rate(technitium_queries_total[5m])) * 60")],
          unit="short", decimals=0, thresholds=steps(BLUE), graph=True),
 ]
 
@@ -210,7 +210,7 @@ panels += [
     # Time for oracle to answer a real query (blackbox dns probe: connect + request phases).
     stat("DNS reply", (16, y, 4, 3), [target('sum(probe_dns_duration_seconds{job="dns"}) * 1000')],
          unit="ms", decimals=1, thresholds=steps(GREEN, 50, YELLOW, 200, RED), graph=True),
-    stat("DNS fails", (20, y, 4, 3), [target(
+    stat("DNS fails", (20, y, 3, 3), [target(
         "100 * sum(rate(technitium_server_failure_total[15m])) / sum(rate(technitium_queries_total[15m]))")],
         unit="percent", decimals=1, thresholds=steps(GREEN, 1, YELLOW, 5, RED)),
 ]
@@ -243,7 +243,7 @@ panels += [
          decimals=0, thresholds=steps(BLUE)),
     stat("Gateway", (16, y, 4, 3), [target('probe_icmp_duration_seconds{job="ping", name="UDM Pro", phase="rtt"} * 1000')],
          unit="ms", decimals=1, thresholds=steps(GREEN, 5, YELLOW, 20, RED), graph=True),
-    stat("Reboot", (20, y, 4, 3), [target("sum(node_reboot_required)")],
+    stat("Reboot", (20, y, 3, 3), [target("sum(node_reboot_required)")],
          mappings=[{"type": "value", "options": {"0": {"text": "NO", "color": GREEN, "index": 0}}}],
          decimals=0, thresholds=steps(GREEN, 1, YELLOW)),
 ]
@@ -259,7 +259,7 @@ BLACK_CSS = (
     'div:has(> a[href*="grafana.com"]){display:none!important}'
 )
 panels.append({"id": next(_ids), "type": "text", "title": "", "transparent": True,
-               "gridPos": {"x": 23, "y": y - 6, "w": 1, "h": 3},
+               "gridPos": {"x": 23, "y": y - 3, "w": 1, "h": 3},
                "options": {"mode": "html", "content": f"<style>{BLACK_CSS}</style>"}})
 
 dashboard = {
