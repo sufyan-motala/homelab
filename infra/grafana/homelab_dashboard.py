@@ -115,7 +115,7 @@ panels += [
          unit="short", decimals=0, thresholds=steps(BLUE), graph=True),
 ]
 
-# --- Row 2: servers table (h=6) ---
+# --- Row 2: servers table (h=5) ---
 y += 3
 server_targets = [
     target('max by (host) (up{job="node"})', ref="A", instant=True, fmt="table"),
@@ -128,7 +128,7 @@ server_targets = [
 ]
 pct_gauge = {"type": "gauge", "mode": "lcd", "valueDisplayMode": "text"}
 servers = panel(
-    "table", "Servers", (0, y, 24, 6), server_targets,
+    "table", "Servers", (0, y, 24, 5), server_targets,
     custom={"align": "center", "cellOptions": {"type": "auto"}, "inspect": False},
     options={"showHeader": True, "cellHeight": "sm", "footer": {"show": False},
              "sortBy": [{"displayName": "Host", "desc": False}]},
@@ -160,7 +160,7 @@ servers["transformations"] = [
 panels.append(servers)
 
 # --- Row 3: history (h=4) ---
-y += 6
+y += 5
 panels += [
     timeseries("CPU", (0, y, 12, 4),
                [target('100 * (1 - avg by (host) (rate(node_cpu_seconds_total{mode="idle"}[$__rate_interval])))',
@@ -218,13 +218,16 @@ panels += [
 # --- Row 6: service health as widgets (h=4): one summary tile + a strip with every service ---
 y += 3
 HTTP = 'probe_success{job="http"}'
+MEDIA = "Plex|Sonarr|Radarr|Prowlarr|Bazarr|SABnzbd|Seerr|Tautulli"
 panels += [
-    stat("Services", (0, y, 4, 4), [target(f"count({HTTP} == 0) or vector(0)")],
+    stat("Health", (0, y, 4, 4), [target(f"count({HTTP} == 0) or vector(0)")],
          mappings=[{"type": "range", "options": {"from": 0, "to": 0, "result": {"text": "ALL UP", "color": GREEN, "index": 0}}},
                    {"type": "range", "options": {"from": 1, "to": 999, "result": {"text": "DOWN", "color": RED, "index": 1}}}],
          color_mode="background", thresholds=steps(GREEN, 1, RED)),
-    stat("Web services", (4, y, 20, 4), [target(HTTP, "{{name}}")], mappings=UPDOWN,
-         color_mode="background", text_mode="name", thresholds=steps(RED, 1, GREEN), text_size=14),
+    stat("Media", (4, y, 11, 4), [target(f'{HTTP}{{name=~"{MEDIA}"}}', "{{name}}")], mappings=UPDOWN,
+         color_mode="background", text_mode="name", thresholds=steps(RED, 1, GREEN), text_size=13),
+    stat("Services", (15, y, 9, 4), [target(f'{HTTP}{{name!~"{MEDIA}"}}', "{{name}}")], mappings=UPDOWN,
+         color_mode="background", text_mode="name", thresholds=steps(RED, 1, GREEN), text_size=13),
 ]
 
 # --- Row 7: more at-a-glance numbers (h=3). The last 1-wide panel only carries the CSS below. ---
@@ -232,15 +235,15 @@ y += 4
 panels += [
     stat("Containers", (0, y, 4, 3), [target('count(container_last_seen{host="the-ark", name!=""})')],
          decimals=0, thresholds=steps(BLUE)),
-    stat("Updates pending", (4, y, 4, 3), [target("sum(apt_upgrades_pending)")],
+    stat("Updates", (4, y, 4, 3), [target("sum(apt_upgrades_pending)")],
          decimals=0, thresholds=steps(GREEN, 1, YELLOW, 25, ORANGE)),
-    stat("Hottest disk", (8, y, 4, 3), [target("max(smartmon_temperature_celsius_raw_value or nvme_temperature_celsius)")],
+    stat("Disk temp", (8, y, 4, 3), [target("max(smartmon_temperature_celsius_raw_value or nvme_temperature_celsius)")],
          unit="celsius", decimals=0, thresholds=steps(GREEN, 45, YELLOW, 55, RED)),
-    stat("Wi-Fi clients", (12, y, 4, 3), [target('sum(unpoller_site_users{subsystem="wlan"})')],
+    stat("Wi-Fi", (12, y, 4, 3), [target('sum(unpoller_site_users{subsystem="wlan"})')],
          decimals=0, thresholds=steps(BLUE)),
-    stat("Gateway ping", (16, y, 4, 3), [target('probe_icmp_duration_seconds{job="ping", name="UDM Pro", phase="rtt"} * 1000')],
+    stat("Gateway", (16, y, 4, 3), [target('probe_icmp_duration_seconds{job="ping", name="UDM Pro", phase="rtt"} * 1000')],
          unit="ms", decimals=1, thresholds=steps(GREEN, 5, YELLOW, 20, RED), graph=True),
-    stat("Reboot needed", (20, y, 3, 3), [target("sum(node_reboot_required)")],
+    stat("Reboot", (20, y, 3, 3), [target("sum(node_reboot_required)")],
          mappings=[{"type": "value", "options": {"0": {"text": "NO", "color": GREEN, "index": 0}}}],
          decimals=0, thresholds=steps(GREEN, 1, YELLOW)),
 ]
@@ -251,6 +254,7 @@ y += 3
 BLACK_CSS = (
     'html,body,#reactRoot,main,[class*="canvas-content"],[class*="page-scrollbar"],section,'
     '[data-testid^="data-testid Panel"]{background:#000!important}'
+    'section:has(style){visibility:hidden!important}'
     'section,[data-testid^="data-testid Panel"]{border-color:#1c1c1c!important}'
     'div:has(> a[href*="grafana.com"]){display:none!important}'
 )

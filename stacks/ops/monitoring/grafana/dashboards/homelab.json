@@ -452,7 +452,7 @@
         "x": 0,
         "y": 3,
         "w": 24,
-        "h": 6
+        "h": 5
       },
       "targets": [
         {
@@ -915,7 +915,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 9,
+        "y": 8,
         "w": 12,
         "h": 4
       },
@@ -983,7 +983,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 9,
+        "y": 8,
         "w": 12,
         "h": 4
       },
@@ -1062,7 +1062,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 13,
+        "y": 12,
         "w": 8,
         "h": 5
       },
@@ -1136,7 +1136,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 13,
+        "y": 12,
         "w": 8,
         "h": 5
       },
@@ -1371,7 +1371,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 13,
+        "y": 12,
         "w": 8,
         "h": 5
       },
@@ -1444,7 +1444,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 18,
+        "y": 17,
         "w": 12,
         "h": 3
       },
@@ -1525,7 +1525,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 18,
+        "y": 17,
         "w": 4,
         "h": 3
       },
@@ -1593,7 +1593,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 18,
+        "y": 17,
         "w": 4,
         "h": 3
       },
@@ -1665,7 +1665,7 @@
       },
       "gridPos": {
         "x": 20,
-        "y": 18,
+        "y": 17,
         "w": 4,
         "h": 3
       },
@@ -1730,14 +1730,14 @@
     {
       "id": 17,
       "type": "stat",
-      "title": "Services",
+      "title": "Health",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
-        "y": 21,
+        "y": 20,
         "w": 4,
         "h": 4
       },
@@ -1822,15 +1822,15 @@
     {
       "id": 18,
       "type": "stat",
-      "title": "Web services",
+      "title": "Media",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 4,
-        "y": 21,
-        "w": 20,
+        "y": 20,
+        "w": 11,
         "h": 4
       },
       "targets": [
@@ -1839,7 +1839,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "probe_success{job=\"http\"}",
+          "expr": "probe_success{job=\"http\"}{name=~\"Plex|Sonarr|Radarr|Prowlarr|Bazarr|SABnzbd|Seerr|Tautulli\"}",
           "legendFormat": "{{name}}",
           "refId": "A",
           "instant": false,
@@ -1901,12 +1901,98 @@
         "wideLayout": true,
         "showPercentChange": false,
         "text": {
-          "valueSize": 14
+          "valueSize": 13
         }
       }
     },
     {
       "id": 19,
+      "type": "stat",
+      "title": "Services",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 20,
+        "w": 9,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "probe_success{job=\"http\"}{name!~\"Plex|Sonarr|Radarr|Prowlarr|Bazarr|SABnzbd|Seerr|Tautulli\"}",
+          "legendFormat": "{{name}}",
+          "refId": "A",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 13
+        }
+      }
+    },
+    {
+      "id": 20,
       "type": "stat",
       "title": "Containers",
       "datasource": {
@@ -1915,7 +2001,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 25,
+        "y": 24,
         "w": 4,
         "h": 3
       },
@@ -1969,16 +2055,16 @@
       }
     },
     {
-      "id": 20,
+      "id": 21,
       "type": "stat",
-      "title": "Updates pending",
+      "title": "Updates",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 4,
-        "y": 25,
+        "y": 24,
         "w": 4,
         "h": 3
       },
@@ -2040,16 +2126,16 @@
       }
     },
     {
-      "id": 21,
+      "id": 22,
       "type": "stat",
-      "title": "Hottest disk",
+      "title": "Disk temp",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 8,
-        "y": 25,
+        "y": 24,
         "w": 4,
         "h": 3
       },
@@ -2112,16 +2198,16 @@
       }
     },
     {
-      "id": 22,
+      "id": 23,
       "type": "stat",
-      "title": "Wi-Fi clients",
+      "title": "Wi-Fi",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 12,
-        "y": 25,
+        "y": 24,
         "w": 4,
         "h": 3
       },
@@ -2175,16 +2261,16 @@
       }
     },
     {
-      "id": 23,
+      "id": 24,
       "type": "stat",
-      "title": "Gateway ping",
+      "title": "Gateway",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 16,
-        "y": 25,
+        "y": 24,
         "w": 4,
         "h": 3
       },
@@ -2247,16 +2333,16 @@
       }
     },
     {
-      "id": 24,
+      "id": 25,
       "type": "stat",
-      "title": "Reboot needed",
+      "title": "Reboot",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
         "x": 20,
-        "y": 25,
+        "y": 24,
         "w": 3,
         "h": 3
       },
@@ -2326,19 +2412,19 @@
       }
     },
     {
-      "id": 25,
+      "id": 26,
       "type": "text",
       "title": "",
       "transparent": true,
       "gridPos": {
         "x": 23,
-        "y": 25,
+        "y": 24,
         "w": 1,
         "h": 3
       },
       "options": {
         "mode": "html",
-        "content": "<style>html,body,#reactRoot,main,[class*=\"canvas-content\"],[class*=\"page-scrollbar\"],section,[data-testid^=\"data-testid Panel\"]{background:#000!important}section,[data-testid^=\"data-testid Panel\"]{border-color:#1c1c1c!important}div:has(> a[href*=\"grafana.com\"]){display:none!important}</style>"
+        "content": "<style>html,body,#reactRoot,main,[class*=\"canvas-content\"],[class*=\"page-scrollbar\"],section,[data-testid^=\"data-testid Panel\"]{background:#000!important}section:has(style){visibility:hidden!important}section,[data-testid^=\"data-testid Panel\"]{border-color:#1c1c1c!important}div:has(> a[href*=\"grafana.com\"]){display:none!important}</style>"
       }
     }
   ]
