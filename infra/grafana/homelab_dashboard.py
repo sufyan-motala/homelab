@@ -115,7 +115,7 @@ panels += [
          unit="short", decimals=0, thresholds=steps(BLUE), graph=True),
 ]
 
-# --- Row 2: servers table (h=5) ---
+# --- Row 2: servers table (h=6) ---
 y += 3
 server_targets = [
     target('max by (host) (up{job="node"})', ref="A", instant=True, fmt="table"),
@@ -128,7 +128,7 @@ server_targets = [
 ]
 pct_gauge = {"type": "gauge", "mode": "lcd", "valueDisplayMode": "text"}
 servers = panel(
-    "table", "Servers", (0, y, 24, 5), server_targets,
+    "table", "Servers", (0, y, 24, 6), server_targets,
     custom={"align": "center", "cellOptions": {"type": "auto"}, "inspect": False},
     options={"showHeader": True, "cellHeight": "sm", "footer": {"show": False},
              "sortBy": [{"displayName": "Host", "desc": False}]},
@@ -160,7 +160,7 @@ servers["transformations"] = [
 panels.append(servers)
 
 # --- Row 3: history (h=4) ---
-y += 5
+y += 6
 panels += [
     timeseries("CPU", (0, y, 12, 4),
                [target('100 * (1 - avg by (host) (rate(node_cpu_seconds_total{mode="idle"}[$__rate_interval])))',
@@ -215,23 +215,23 @@ panels += [
         unit="percent", decimals=1, thresholds=steps(GREEN, 1, YELLOW, 5, RED)),
 ]
 
-# --- Row 6: service health as widgets (h=4): one summary tile + a strip with every service ---
+# --- Row 6: service health as widgets (h=3): one summary tile + a strip with every service ---
 y += 3
 HTTP = 'probe_success{job="http"}'
 MEDIA = "Plex|Sonarr|Radarr|Prowlarr|Bazarr|SABnzbd|Seerr|Tautulli"
 panels += [
-    stat("Health", (0, y, 4, 4), [target(f"count({HTTP} == 0) or vector(0)")],
+    stat("Health", (0, y, 4, 3), [target(f"count({HTTP} == 0) or vector(0)")],
          mappings=[{"type": "range", "options": {"from": 0, "to": 0, "result": {"text": "ALL UP", "color": GREEN, "index": 0}}},
                    {"type": "range", "options": {"from": 1, "to": 999, "result": {"text": "DOWN", "color": RED, "index": 1}}}],
          color_mode="background", thresholds=steps(GREEN, 1, RED)),
-    stat("Media", (4, y, 11, 4), [target(f'{HTTP}{{name=~"{MEDIA}"}}', "{{name}}")], mappings=UPDOWN,
+    stat("Media", (4, y, 11, 3), [target(f'probe_success{{job="http", name=~"{MEDIA}"}}', "{{name}}")], mappings=UPDOWN,
          color_mode="background", text_mode="name", thresholds=steps(RED, 1, GREEN), text_size=13),
-    stat("Services", (15, y, 9, 4), [target(f'{HTTP}{{name!~"{MEDIA}"}}', "{{name}}")], mappings=UPDOWN,
+    stat("Services", (15, y, 8, 3), [target(f'probe_success{{job="http", name!~"{MEDIA}"}}', "{{name}}")], mappings=UPDOWN,
          color_mode="background", text_mode="name", thresholds=steps(RED, 1, GREEN), text_size=13),
 ]
 
 # --- Row 7: more at-a-glance numbers (h=3). The last 1-wide panel only carries the CSS below. ---
-y += 4
+y += 3
 panels += [
     stat("Containers", (0, y, 4, 3), [target('count(container_last_seen{host="the-ark", name!=""})')],
          decimals=0, thresholds=steps(BLUE)),
@@ -243,7 +243,7 @@ panels += [
          decimals=0, thresholds=steps(BLUE)),
     stat("Gateway", (16, y, 4, 3), [target('probe_icmp_duration_seconds{job="ping", name="UDM Pro", phase="rtt"} * 1000')],
          unit="ms", decimals=1, thresholds=steps(GREEN, 5, YELLOW, 20, RED), graph=True),
-    stat("Reboot", (20, y, 3, 3), [target("sum(node_reboot_required)")],
+    stat("Reboot", (20, y, 4, 3), [target("sum(node_reboot_required)")],
          mappings=[{"type": "value", "options": {"0": {"text": "NO", "color": GREEN, "index": 0}}}],
          decimals=0, thresholds=steps(GREEN, 1, YELLOW)),
 ]
@@ -259,7 +259,7 @@ BLACK_CSS = (
     'div:has(> a[href*="grafana.com"]){display:none!important}'
 )
 panels.append({"id": next(_ids), "type": "text", "title": "", "transparent": True,
-               "gridPos": {"x": 23, "y": y - 3, "w": 1, "h": 3},
+               "gridPos": {"x": 23, "y": y - 6, "w": 1, "h": 3},
                "options": {"mode": "html", "content": f"<style>{BLACK_CSS}</style>"}})
 
 dashboard = {

@@ -452,7 +452,7 @@
         "x": 0,
         "y": 3,
         "w": 24,
-        "h": 5
+        "h": 6
       },
       "targets": [
         {
@@ -915,7 +915,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 8,
+        "y": 9,
         "w": 12,
         "h": 4
       },
@@ -983,7 +983,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 8,
+        "y": 9,
         "w": 12,
         "h": 4
       },
@@ -1062,7 +1062,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 12,
+        "y": 13,
         "w": 8,
         "h": 5
       },
@@ -1136,7 +1136,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 12,
+        "y": 13,
         "w": 8,
         "h": 5
       },
@@ -1371,7 +1371,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 12,
+        "y": 13,
         "w": 8,
         "h": 5
       },
@@ -1444,7 +1444,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 17,
+        "y": 18,
         "w": 12,
         "h": 3
       },
@@ -1525,7 +1525,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 17,
+        "y": 18,
         "w": 4,
         "h": 3
       },
@@ -1593,7 +1593,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 17,
+        "y": 18,
         "w": 4,
         "h": 3
       },
@@ -1665,7 +1665,7 @@
       },
       "gridPos": {
         "x": 20,
-        "y": 17,
+        "y": 18,
         "w": 4,
         "h": 3
       },
@@ -1737,9 +1737,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 21,
         "w": 4,
-        "h": 4
+        "h": 3
       },
       "targets": [
         {
@@ -1829,9 +1829,9 @@
       },
       "gridPos": {
         "x": 4,
-        "y": 20,
+        "y": 21,
         "w": 11,
-        "h": 4
+        "h": 3
       },
       "targets": [
         {
@@ -1839,7 +1839,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "probe_success{job=\"http\"}{name=~\"Plex|Sonarr|Radarr|Prowlarr|Bazarr|SABnzbd|Seerr|Tautulli\"}",
+          "expr": "probe_success{job=\"http\", name=~\"Plex|Sonarr|Radarr|Prowlarr|Bazarr|SABnzbd|Seerr|Tautulli\"}",
           "legendFormat": "{{name}}",
           "refId": "A",
           "instant": false,
@@ -1915,9 +1915,9 @@
       },
       "gridPos": {
         "x": 15,
-        "y": 20,
-        "w": 9,
-        "h": 4
+        "y": 21,
+        "w": 8,
+        "h": 3
       },
       "targets": [
         {
@@ -1925,7 +1925,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "probe_success{job=\"http\"}{name!~\"Plex|Sonarr|Radarr|Prowlarr|Bazarr|SABnzbd|Seerr|Tautulli\"}",
+          "expr": "probe_success{job=\"http\", name!~\"Plex|Sonarr|Radarr|Prowlarr|Bazarr|SABnzbd|Seerr|Tautulli\"}",
           "legendFormat": "{{name}}",
           "refId": "A",
           "instant": false,
@@ -2343,7 +2343,7 @@
       "gridPos": {
         "x": 20,
         "y": 24,
-        "w": 3,
+        "w": 4,
         "h": 3
       },
       "targets": [
@@ -2418,7 +2418,7 @@
       "transparent": true,
       "gridPos": {
         "x": 23,
-        "y": 24,
+        "y": 21,
         "w": 1,
         "h": 3
       },
