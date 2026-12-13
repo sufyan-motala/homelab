@@ -111,7 +111,7 @@ panels += [
          unit="bps", thresholds=steps(BLUE), graph=True),
     stat("Clients", (16, y, 4, 3), [target('sum(unpoller_site_users{subsystem=~"lan|wlan"})')],
          thresholds=steps(BLUE), decimals=0),
-    stat("DNS / min", (20, y, 3, 3), [target("sum(rate(technitium_queries_total[5m])) * 60")],
+    stat("DNS/min", (20, y, 3, 3), [target("sum(rate(technitium_queries_total[5m])) * 60")],
          unit="short", decimals=0, thresholds=steps(BLUE), graph=True),
 ]
 
@@ -215,37 +215,34 @@ panels += [
         unit="percent", decimals=1, thresholds=steps(GREEN, 1, YELLOW, 5, RED)),
 ]
 
-# --- Row 6: service health as widgets (h=3): one summary tile + a strip with every service ---
+# --- Rows 6-7: service health as widgets (h=3 each): a summary tile + Media tiles, then Services tiles + extra numbers.
+# The last 1-wide panel only carries the CSS below. ---
 y += 3
 HTTP = 'probe_success{job="http"}'
 MEDIA = "Plex|Sonarr|Radarr|Prowlarr|Bazarr|SABnzbd|Seerr|Tautulli"
+
+
+def tiles(title, grid, sel):
+    return stat(title, grid, [target(f'probe_success{{job="http", {sel}}}', "{{name}}")], mappings=UPDOWN,
+                color_mode="background", text_mode="name", thresholds=steps(RED, 1, GREEN), text_size=14)
+
+
 panels += [
     stat("Health", (0, y, 4, 3), [target(f"count({HTTP} == 0) or vector(0)")],
          mappings=[{"type": "range", "options": {"from": 0, "to": 0, "result": {"text": "ALL UP", "color": GREEN, "index": 0}}},
                    {"type": "range", "options": {"from": 1, "to": 999, "result": {"text": "DOWN", "color": RED, "index": 1}}}],
          color_mode="background", thresholds=steps(GREEN, 1, RED)),
-    stat("Media", (4, y, 11, 3), [target(f'probe_success{{job="http", name=~"{MEDIA}"}}', "{{name}}")], mappings=UPDOWN,
-         color_mode="background", text_mode="name", thresholds=steps(RED, 1, GREEN), text_size=13),
-    stat("Services", (15, y, 8, 3), [target(f'probe_success{{job="http", name!~"{MEDIA}"}}', "{{name}}")], mappings=UPDOWN,
-         color_mode="background", text_mode="name", thresholds=steps(RED, 1, GREEN), text_size=13),
+    tiles("Media", (4, y, 20, 3), f'name=~"{MEDIA}"'),
 ]
-
-# --- Row 7: more at-a-glance numbers (h=3). The last 1-wide panel only carries the CSS below. ---
 y += 3
 panels += [
-    stat("Containers", (0, y, 4, 3), [target('count(container_last_seen{host="the-ark", name!=""})')],
+    tiles("Services", (0, y, 14, 3), f'name!~"{MEDIA}"'),
+    stat("Containers", (14, y, 3, 3), [target('count(container_last_seen{host="the-ark", name!=""})')],
          decimals=0, thresholds=steps(BLUE)),
-    stat("Updates", (4, y, 4, 3), [target("sum(apt_upgrades_pending)")],
+    stat("Updates", (17, y, 3, 3), [target("sum(apt_upgrades_pending)")],
          decimals=0, thresholds=steps(GREEN, 1, YELLOW, 25, ORANGE)),
-    stat("Disk temp", (8, y, 4, 3), [target("max(smartmon_temperature_celsius_raw_value or nvme_temperature_celsius)")],
+    stat("Disk temp", (20, y, 3, 3), [target("max(smartmon_temperature_celsius_raw_value or nvme_temperature_celsius)")],
          unit="celsius", decimals=0, thresholds=steps(GREEN, 45, YELLOW, 55, RED)),
-    stat("Wi-Fi", (12, y, 4, 3), [target('sum(unpoller_site_users{subsystem="wlan"})')],
-         decimals=0, thresholds=steps(BLUE)),
-    stat("Gateway", (16, y, 4, 3), [target('probe_icmp_duration_seconds{job="ping", name="UDM Pro", phase="rtt"} * 1000')],
-         unit="ms", decimals=1, thresholds=steps(GREEN, 5, YELLOW, 20, RED), graph=True),
-    stat("Reboot", (20, y, 3, 3), [target("sum(node_reboot_required)")],
-         mappings=[{"type": "value", "options": {"0": {"text": "NO", "color": GREEN, "index": 0}}}],
-         decimals=0, thresholds=steps(GREEN, 1, YELLOW)),
 ]
 y += 3
 
