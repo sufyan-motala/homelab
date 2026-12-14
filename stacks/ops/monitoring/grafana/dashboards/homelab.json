@@ -494,7 +494,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * (1 - avg by (host) (rate(node_cpu_seconds_total{mode=\"idle\"}[10s]))) or max by (host) (label_replace(100 * unpoller_device_cpu_utilization_ratio, \"host\", \"$1\", \"name\", \"(.+)\"))",
+          "expr": "100 * (1 - avg by (host) (rate(node_cpu_seconds_total{mode=\"idle\"}[10s]))) or max by (host) (label_replace((100 * (1 - sum by (name) (rate(ssCpuRawIdle{job=\"snmp-devices\"}[20s])) / (sum by (name) (rate(ssCpuRawUser{job=\"snmp-devices\"}[20s])) + sum by (name) (rate(ssCpuRawNice{job=\"snmp-devices\"}[20s])) + sum by (name) (rate(ssCpuRawSystem{job=\"snmp-devices\"}[20s])) + sum by (name) (rate(ssCpuRawIdle{job=\"snmp-devices\"}[20s])) + sum by (name) (rate(ssCpuRawWait{job=\"snmp-devices\"}[20s])) + sum by (name) (rate(ssCpuRawSoftIRQ{job=\"snmp-devices\"}[20s])))) or avg by (name) (hrProcessorLoad{job=\"snmp-devices\"})) or 100 * unpoller_device_cpu_utilization_ratio, \"host\", \"$1\", \"name\", \"(.+)\"))",
           "legendFormat": "",
           "refId": "B",
           "instant": true,
@@ -506,7 +506,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (host) (100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) or max by (host) (label_replace(100 * unpoller_device_memory_utilization_ratio, \"host\", \"$1\", \"name\", \"(.+)\"))",
+          "expr": "max by (host) (100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) or max by (host) (label_replace((100 * (1 - sum by (name) (memAvailReal + memBuffer + memCached) / sum by (name) (memTotalReal))) or 100 * unpoller_device_memory_utilization_ratio, \"host\", \"$1\", \"name\", \"(.+)\"))",
           "legendFormat": "",
           "refId": "C",
           "instant": true,
@@ -530,7 +530,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (host) (node_hwmon_temp_celsius{chip=~\"platform_coretemp.*\"}) or max by (host) (label_replace(unpoller_device_temperature_celsius{temp_type=\"cpu\"}, \"host\", \"$1\", \"name\", \"(.+)\"))",
+          "expr": "max by (host) (node_hwmon_temp_celsius{chip=~\"platform_coretemp.*\"}) or max by (host) (label_replace((max by (name) (lmTempSensorsValue{lmTempSensorsDevice=\"temp-CPU\"}) / 1000) or unpoller_device_temperature_celsius{temp_type=\"cpu\"}, \"host\", \"$1\", \"name\", \"(.+)\"))",
           "legendFormat": "",
           "refId": "E",
           "instant": true,
@@ -542,7 +542,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (host) (node_load5) or max by (host) (label_replace(unpoller_device_load_average_5, \"host\", \"$1\", \"name\", \"(.+)\"))",
+          "expr": "max by (host) (node_load5) or max by (host) (label_replace((sum by (name) (laLoadInt{laIndex=\"2\"}) / 100) or unpoller_device_load_average_5, \"host\", \"$1\", \"name\", \"(.+)\"))",
           "legendFormat": "",
           "refId": "F",
           "instant": true,
@@ -962,7 +962,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * (1 - avg by (host) (rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval]))) or max by (host) (label_replace(100 * unpoller_device_cpu_utilization_ratio, \"host\", \"$1\", \"name\", \"(.+)\"))",
+          "expr": "100 * (1 - avg by (host) (rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval]))) or max by (host) (label_replace((100 * (1 - sum by (name) (rate(ssCpuRawIdle{job=\"snmp-devices\"}[20s])) / (sum by (name) (rate(ssCpuRawUser{job=\"snmp-devices\"}[20s])) + sum by (name) (rate(ssCpuRawNice{job=\"snmp-devices\"}[20s])) + sum by (name) (rate(ssCpuRawSystem{job=\"snmp-devices\"}[20s])) + sum by (name) (rate(ssCpuRawIdle{job=\"snmp-devices\"}[20s])) + sum by (name) (rate(ssCpuRawWait{job=\"snmp-devices\"}[20s])) + sum by (name) (rate(ssCpuRawSoftIRQ{job=\"snmp-devices\"}[20s])))) or avg by (name) (hrProcessorLoad{job=\"snmp-devices\"})) or 100 * unpoller_device_cpu_utilization_ratio, \"host\", \"$1\", \"name\", \"(.+)\"))",
           "legendFormat": "{{host}}",
           "refId": "A",
           "instant": false,
