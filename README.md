@@ -198,6 +198,7 @@ Grouped by how often they change and what a restart breaks, so routine edits nev
 | Service | Port | Purpose |
 | --- | --- | --- |
 | homepage | 3000 | Dashboard. Config in `stacks/ops/homepage/`. Includes Plex, Tautulli, Home Assistant, Technitium, Unraid, UniFi and Komodo widgets. No bookmarks or search |
+| homepage-docker-proxy | internal | `tecnativa/docker-socket-proxy`: read-only Docker API for Homepage (containers only; no POST). Homepage no longer mounts the Docker socket |
 | scrutiny | 8082 → 8080 | Disk SMART monitoring |
 | binhex-krusader | 6080 | Web file manager (`/mnt/user` → `/media`) |
 | prometheus | 9090 | Metrics database for the whole lab (1 year, max 50 GB, `/mnt/user/appdata/prometheus`). Targets and probes in `ops/monitoring/prometheus.yml` |
