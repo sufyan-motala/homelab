@@ -244,8 +244,6 @@ Internal-only on the `homelab` network, except the `usage` dashboard (LAN port 9
 
 | Service | Port | Purpose |
 | --- | --- | --- |
-| kokoro | — (internal `:8880`) | [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI) GPU text-to-speech, OpenAI-compatible. Hermes's voice (`bm_george`) |
-| speaches | — (internal `:8000`) | [Speaches](https://github.com/speaches-ai/speaches) GPU speech-to-text (faster-whisper `small.en`, preloaded), OpenAI-compatible. Models cached in `/mnt/user/appdata/speaches` |
 | ollama | — (internal `:11434`) | [Ollama](https://ollama.com) local LLM on the shared GPU, pinned `0.40.21`, for private-data jobs (e.g. `qwen3:8b`); no host port or tunnel route. `KEEP_ALIVE=5m` frees VRAM when idle; flash attention + `q8_0` KV cache to cut memory. Models in `/mnt/user/appdata/ollama` |
 | honcho-api | — (internal `:8000`) | [Honcho](https://github.com/plastic-labs/honcho) memory server for Hermes. Runs DB migrations on start |
 | honcho-deriver | — | Honcho background worker: derives conclusions, summaries and dreams from conversations |
@@ -255,7 +253,7 @@ Internal-only on the `homelab` network, except the `usage` dashboard (LAN port 9
 | usage | 9122 → 8080 | Hermes usage dashboard (`stacks/ai-services/usage/app.py`, stdlib Python on `python:3-alpine`): Claude subscription limits (Anthropic OAuth usage endpoint, using Hermes's `.credentials.json` mounted read-only) , Claude API-equivalent cost (Claude account usage only, no OpenRouter; estimated from Hermes `state.db` by the `usage-export` cron into `/mnt/user/appdata/hermes/usage-export`, mounted read-only) and OpenRouter credits (`/credits`, falling back to `/key`). All amounts shown in CAD (USD→CAD via frankfurter.app, cached 12h). LAN only, no auth, cached 60s |
 
 - Honcho has no host ports and auth is off. It is reachable only from the `homelab` network (`http://honcho-api:8000`). Its LLM (`anthropic/claude-haiku-5.5`) and embedding (`openai/text-embedding-3-small`) calls use `OPENROUTER_API_KEY`. Hermes points at it via `/mnt/user/appdata/hermes/honcho.json` (`baseUrl`). `pg15` is pinned: a major upgrade needs a dump/restore.
-- Voice: `kokoro` and `speaches` have no host ports. Hermes reaches STT through `STT_OPENAI_BASE_URL`/`STT_OPENAI_MODEL` (compose env, `ai` stack) and TTS through `tts.openai.base_url http://kokoro:8880/v1` + `tts.openai.voice bm_george` (set with `hermes config set`; `tts.provider openai`, `stt.provider openai`). `VOICE_TOOLS_OPENAI_KEY` is a placeholder, not a secret.
+- Voice (disabled 2026-12-13, services commented out in `compose.yaml`): `kokoro` and `speaches` have no host ports. Hermes reaches STT through `STT_OPENAI_BASE_URL`/`STT_OPENAI_MODEL` (compose env, `ai` stack) and TTS through `tts.openai.base_url http://kokoro:8880/v1` + `tts.openai.voice bm_george` (set with `hermes config set`; `tts.provider openai`, `stt.provider openai`). `VOICE_TOOLS_OPENAI_KEY` is a placeholder, not a secret.
 - New service Hermes should use? Add it here, not to `ai`.
 
 ### `apps` — my own projects
@@ -315,7 +313,7 @@ stacks/                  # one dir per Komodo stack, each with compose.yaml
 │   └── local_settings.py
 ├── apps/                # transactions (my own projects)
 ├── ai/                  # hermes (Hermes Agent)
-└── ai-services/         # honcho, voice (kokoro, speaches), ollama, searxng, usage
+└── ai-services/         # honcho, ollama, searxng, usage
     ├── searxng/settings.yml
     └── usage/app.py     # usage dashboard, mounted into the usage container
 infra/                   # bare-metal hosts, built with Ansible (see infra/README.md)
