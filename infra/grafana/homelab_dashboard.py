@@ -171,8 +171,9 @@ panels.append(servers)
 y += 9
 panels += [
     timeseries("CPU", (0, y, 12, 5),
-               [target('100 * (1 - avg by (host) (rate(node_cpu_seconds_total{mode="idle"}[$__rate_interval])))',
-                       "{{host}}")], unit="percent", max=100),
+               [target('100 * (1 - avg by (host) (rate(node_cpu_seconds_total{mode="idle"}[$__rate_interval])))'
+                       ' or ' + UNIFI("100 * unpoller_device_cpu_utilization_ratio"), "{{host}}")],
+               unit="percent", max=100),
     timeseries("Internet traffic", (12, y, 12, 5),
                [target("sum(unpoller_device_wan_receive_rate_bytes) * 8", "down", "A"),
                 target("sum(unpoller_device_wan_transmit_rate_bytes) * 8", "up", "B")], unit="bps"),
