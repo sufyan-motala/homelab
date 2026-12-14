@@ -219,6 +219,8 @@ services:
       LABSKY_EVENT_MAX_AGE_HOURS: 72
       # argus is a private wall in the house: show titles, viewers, download names and client names.
       TAUTULLI_SHOW_TITLES: "1"
+      TAUTULLI_CONTAINER: binhex-plex # so the stream rings, beacons and lines land on the real Plex container
+      TAUTULLI_HOST: the-ark # Plex orbits the-ark; hardware transcodes beam to its GPU
       SABNZBD_SHOW_NAMES: "1"
       ARR_SHOW_TITLES: "1"
       LABSKY_PROMETHEUS_CLIENT_NAMES: "1"
