@@ -399,8 +399,8 @@
           "expr": "(probe_success{job=\"http\"} == 0) or on() label_replace(vector(1), \"name\", \"ALL UP\", \"\", \"\")",
           "legendFormat": "{{name}}",
           "refId": "A",
-          "instant": false,
-          "range": true,
+          "instant": true,
+          "range": false,
           "format": "time_series"
         }
       ],

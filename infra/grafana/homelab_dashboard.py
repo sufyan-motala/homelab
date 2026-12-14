@@ -113,7 +113,7 @@ panels += [
          thresholds=steps(BLUE), decimals=0),
     # Shows ALL UP, or one red tile per web service that is down (the extra series only exists when nothing is down).
     stat("Health", (20, y, 4, 3), [target(
-        '(probe_success{job="http"} == 0) or on() label_replace(vector(1), "name", "ALL UP", "", "")', "{{name}}")],
+        '(probe_success{job="http"} == 0) or on() label_replace(vector(1), "name", "ALL UP", "", "")', "{{name}}", instant=True)],
          mappings=[{"type": "value", "options": {"0": {"color": RED, "index": 0}, "1": {"color": GREEN, "index": 1}}}],
          color_mode="background", text_mode="name", thresholds=steps(RED, 1, GREEN), text_size=22),
 ]
