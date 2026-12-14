@@ -233,6 +233,18 @@ services:
       OLLAMA_URL: http://ollama:11434
       HONCHO_URL: http://honcho-api:8000
       CLOUDFLARED_METRICS_URL: http://cloudflared:20241
+      KOMODO_URL: http://192.168.1.201:9120
+      KOMODO_API_KEY: ${KOMODO_API_KEY}
+      KOMODO_API_SECRET: ${KOMODO_API_SECRET}
+      LABSKY_GITHUB_REPOS: sufyan-motala/labsky,sufyan-motala/homelab
+      SUBGEN_URL: http://subgen:9000
+      SCRYPTED_URL: https://192.168.1.201:10443
+      HASS_URL: http://192.168.1.201:8123
+      HASS_TOKEN: ${HASS_TOKEN}
+      LABSKY_HA_SHOW_NAMES: "1"
+      SUBGEN_SHOW_NAMES: "1"
+      SCRYPTED_SHOW_NAMES: "1"
+      WIREGUARD_SHOW_NAMES: "1"
       LABSKY_AGENTS: jarvis@key:svc:hermes
       LABSKY_EVENT_TOKEN: ${LABSKY_EVENT_TOKEN}
     deploy:
