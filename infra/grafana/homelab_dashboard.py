@@ -248,6 +248,9 @@ BLACK_CSS = (
     'section:has(style){opacity:0!important}'
     'section,[data-testid^="data-testid Panel"]{border-color:#1c1c1c!important}'
     'div:has(> a[href*="grafana.com"]){display:none!important}'
+    # Table grid (react-data-grid) and the top controls strip have their own grey backgrounds.
+    '[class*="rdg"],[class*="dashboard-controls"]{background:#000!important}'
+    '.rdg{--rdg-background-color:#000;--rdg-header-background-color:#000}'
 )
 panels.append({"id": next(_ids), "type": "text", "title": "", "transparent": True,
                "gridPos": {"x": 0, "y": y, "w": 24, "h": 1},
