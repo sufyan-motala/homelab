@@ -79,20 +79,6 @@ kiosk_cleanup_units:
   - prometheus-node-exporter-ipmitool-sensor.timer
   - prometheus-node-exporter-mellanox-hca-temp.timer
   - prometheus-node-exporter-nvme.timer
-# No Bluetooth, sound or joystick on the wall (HDMI shows video only)
-kiosk_cleanup_blacklist_modules:
-  - bluetooth
-  - btusb
-  - btintel
-  - btrtl
-  - btqca
-  - btbcm
-  - hci_uart
-  - snd_hda_intel
-  - snd_hda_codec_hdmi
-  - snd_hda_codec_realtek
-  - snd_hda_codec_generic
-  - joydev
 # Manually installed packages argus is expected to have; anything else is listed by the audit task (never removed automatically).
 kiosk_cleanup_known:
   - adduser

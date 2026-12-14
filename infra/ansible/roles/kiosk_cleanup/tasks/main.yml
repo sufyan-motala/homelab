@@ -31,25 +31,14 @@
   register: kiosk_cleanup_unit_result
   failed_when: kiosk_cleanup_unit_result.failed and 'Could not find' not in (kiosk_cleanup_unit_result.msg | default(''))
 
-# No Bluetooth, sound or joystick on this wall. Takes effect at next boot (and unloads now where possible).
-- name: Blacklist unused kernel modules
-  ansible.builtin.copy:
-    dest: /etc/modprobe.d/90-kiosk-blacklist.conf
-    mode: "0644"
-    content: |
-      # Managed by ansible (infra/ansible/roles/kiosk_cleanup). Edit inventory/group_vars/argus.yml.
-      {% for m in kiosk_cleanup_blacklist_modules %}
-      blacklist {{ m }}
-      install {{ m }} /bin/false
-      {% endfor %}
+# Module blacklisting (Bluetooth/sound) was tried on 2026-12-14 and REMOVED: the boot after it crashed i915 in
+# probe (NULL deref in vlv_disable_backlight) and argus came up without a display. Cause not proven, but the benefit
+# was negligible, so the file is removed if present and must not be re-added without a console at hand.
+- name: Ensure no module blacklist from earlier attempts remains
+  ansible.builtin.file:
+    path: /etc/modprobe.d/90-kiosk-blacklist.conf
+    state: absent
   notify: Rebuild initramfs
-
-- name: Unload blacklisted modules that are loaded now
-  ansible.builtin.command: modprobe -r {{ item }}
-  loop: "{{ kiosk_cleanup_blacklist_modules }}"
-  register: kiosk_cleanup_unload
-  changed_when: false # modprobe -r exits 0 for a module that is not loaded, so it cannot report a real change
-  failed_when: false
 
 # Reporting only: manually installed packages that are not in the allow-list. Never removes anything.
 - name: List manually installed packages
