@@ -198,3 +198,14 @@ kiosk_cleanup_known:
   - zlib1g
   - zram-tools
   - zstd
+
+# --- node_exporter (roles/node_exporter) ---
+# argus is CPU-bound, and the default exporter spent ~8.6% of a core and 0.2-0.35 s per 2 s scrape (the systemd
+# collector alone ~0.32 s, and Prometheus drops every node_systemd_* series anyway). Only what the Grafana
+# dashboard, labsky and prometheus-map read, plus cheap extras: cpu, memory, filesystem, hwmon temps, load, boot
+# time (stat), uname, network bytes, disk I/O, pressure, and the textfile collectors (apt, smartmon, nvme).
+node_exporter_args: >-
+  --collector.disable-defaults
+  --collector.cpu --collector.meminfo --collector.filesystem --collector.hwmon
+  --collector.loadavg --collector.netdev --collector.stat --collector.uname
+  --collector.diskstats --collector.pressure --collector.textfile

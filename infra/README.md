@@ -44,6 +44,7 @@ Everything lives in `ansible/inventory/group_vars/argus.yml` (`roles/kiosk_tunin
 | Smooth rendering | `performance` CPU governor (`cpu-governor.service`); the N3700 is a 6 W part |
 | More usable RAM | zram swap (zstd, 50% of RAM, priority 100) in front of the disk swap partition; `vm.swappiness=100`, `vm.page-cluster=0`. No Docker |
 | Fewer SSD writes | journal capped at 200 MB, Chromium profile in RAM, weekly TRIM |
+| Cheap metrics | `node_exporter_args` (group_vars): only the collectors the dashboard/labsky read. The default exporter cost ~8.6% of a core and ~0.25 s per scrape (the `systemd` collector alone ~0.32 s, its series dropped by Prometheus anyway); trimmed: 1.6% and ~0.03 s. Relabel drops in `prometheus.yml` happen after collection, so they cannot save this CPU |
 | Only the real monitor | The board has an unused eDP (laptop panel) header that reports "connected". It's turned off inside cage with `wlr-randr` (`kiosk_disable_outputs`). **Not** with the kernel arg `video=eDP-1:d`: on this Cherry View iGPU it crashes i915 at boot and the next reboot hangs (unplug the power for 30 s to recover) |
 
 ## Monitoring

@@ -1,0 +1,4 @@
+# Extra arguments for prometheus-node-exporter ("" = the package defaults: every default collector).
+# Set per host in inventory/group_vars. Prometheus's metric_relabel_configs can only drop series AFTER the
+# exporter has collected them, so trimming collectors here is the only way to save the exporter's CPU.
+node_exporter_args: ""

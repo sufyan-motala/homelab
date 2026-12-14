@@ -22,6 +22,15 @@
     purge: true
   when: not node_exporter_ipmi.stat.exists
 
+# Debian reads ARGS from this file. An empty node_exporter_args keeps the package default (ARGS="").
+- name: Set node exporter arguments
+  ansible.builtin.lineinfile:
+    path: /etc/default/prometheus-node-exporter
+    regexp: '^ARGS='
+    line: 'ARGS="{{ node_exporter_args }}"'
+    create: false
+  notify: Restart node exporter
+
 - name: Enable node exporter
   ansible.builtin.systemd_service:
     name: prometheus-node-exporter.service
