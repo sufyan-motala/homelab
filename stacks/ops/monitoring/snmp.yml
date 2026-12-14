@@ -1,0 +1,40 @@
+# snmp_exporter config for the UDM Pro (ops stack). Hand-written subset of upstream's if_mib module:
+# only the 64-bit byte counters and the interface name, so a scrape is two short walks instead of ~1000 OIDs.
+# Used for realtime WAN throughput: the UniFi controller only refreshes its WAN rate every ~20 s, these counters are live.
+auths:
+  homelab_v2:
+    version: 2
+    community: homelab # read-only interface counters, LAN only; not a secret
+modules:
+  wan:
+    walk:
+      - 1.3.6.1.2.1.31.1.1.1.6   # ifHCInOctets
+      - 1.3.6.1.2.1.31.1.1.1.10  # ifHCOutOctets
+      - 1.3.6.1.2.1.2.2.1.2      # ifDescr (label lookup)
+    timeout: 1500ms
+    retries: 0
+    metrics:
+      - name: ifHCInOctets
+        oid: 1.3.6.1.2.1.31.1.1.1.6
+        type: counter
+        help: Octets received on the interface (64-bit)
+        indexes:
+          - labelname: ifIndex
+            type: gauge
+        lookups:
+          - labels: [ifIndex]
+            labelname: ifDescr
+            oid: 1.3.6.1.2.1.2.2.1.2
+            type: DisplayString
+      - name: ifHCOutOctets
+        oid: 1.3.6.1.2.1.31.1.1.1.10
+        type: counter
+        help: Octets transmitted on the interface (64-bit)
+        indexes:
+          - labelname: ifIndex
+            type: gauge
+        lookups:
+          - labels: [ifIndex]
+            labelname: ifDescr
+            oid: 1.3.6.1.2.1.2.2.1.2
+            type: DisplayString

@@ -101,7 +101,7 @@ Komodo `config_files` (set in each Stack's config in Komodo, not in this repo):
 | Stack | File | Restarts |
 | --- | --- | --- |
 | ops | `homepage/bookmarks.yaml`, `docker.yaml`, `services.yaml`, `settings.yaml`, `widgets.yaml` | homepage |
-| ops | `monitoring/prometheus.yml`, `monitoring/blackbox.yml` | prometheus, blackbox |
+| ops | `monitoring/prometheus.yml`, `monitoring/blackbox.yml`, `monitoring/snmp.yml` | prometheus, blackbox, snmp-exporter |
 | ops | `monitoring/grafana/provisioning/datasources/datasource.yml`, `monitoring/grafana/provisioning/dashboards/provider.yml` | grafana |
 | media | `recyclarr.yml` | recyclarr |
 | mediacms | `local_settings.py` | mediacms |
@@ -204,6 +204,7 @@ Grouped by how often they change and what a restart breaks, so routine edits nev
 | prometheus | 9090 | Metrics database for the whole lab (1 year, max 50 GB, `/mnt/user/appdata/prometheus`). Targets and probes in `ops/monitoring/prometheus.yml` |
 | grafana | 3030 → 3000 | Dashboards (anonymous read-only viewers; `admin` password in `/mnt/user/appdata/grafana/admin_password`). The Homelab dashboard is shown on argus's screen; source `infra/grafana/homelab_dashboard.py` |
 | unpoller | internal | UniFi metrics (UDM Pro, switch, APs, clients, WAN) via `UNIFI_API_KEY` |
+| snmp-exporter | internal | UDM Pro interface counters over SNMP (SNMPv2c enabled on the UDM, community `homelab`, LAN only): live WAN throughput for Grafana and labsky; the UniFi controller (unpoller) refreshes WAN rate only every ~20 s |
 | blackbox | internal | Ping, DNS (a real query through oracle) and HTTP up/down probes |
 | node-exporter | 9100 (host network) | the-ark host metrics |
 | cadvisor | internal | Per-container CPU/RAM/network |
@@ -308,7 +309,7 @@ stacks/                  # one dir per Komodo stack, each with compose.yaml
 ├── home/                # homeassistant, scrypted
 ├── ops/                 # homepage, scrutiny, krusader, labsky, monitoring (prometheus, grafana, exporters)
 │   ├── homepage/        # mounted into the homepage container
-│   └── monitoring/      # prometheus.yml, blackbox.yml, Grafana provisioning + dashboards
+│   └── monitoring/      # prometheus.yml, blackbox.yml, snmp.yml, Grafana provisioning + dashboards
 ├── mediacms/
 │   └── local_settings.py
 ├── apps/                # transactions (my own projects)

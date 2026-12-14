@@ -130,6 +130,16 @@ services:
     volumes:
       - ./monitoring/blackbox.yml:/etc/blackbox/blackbox.yml:ro
 
+  snmp-exporter: # UDM Pro interface counters over SNMP (live WAN throughput; config in monitoring/snmp.yml)
+    image: prom/snmp-exporter:latest
+    container_name: snmp-exporter
+    restart: always
+    networks:
+      - homelab_net
+    command: [--config.file=/etc/snmp_exporter/snmp.yml]
+    volumes:
+      - ./monitoring/snmp.yml:/etc/snmp_exporter/snmp.yml:ro
+
   # Exporters (scraped by prometheus above)
   node-exporter:
     image: quay.io/prometheus/node-exporter:latest

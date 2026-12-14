@@ -97,6 +97,10 @@ DISK = ('max by (host) (100 * (1 - node_filesystem_avail_bytes{mountpoint=~"/|/m
 def UNIFI(expr):
     return f'max by (host) (label_replace({expr}, "host", "$1", "name", "(.+)"))'
 
+# WAN throughput: live interface counters from the UDM over SNMP (snmp job, 2 s) first; unpoller's rate (the UniFi
+# controller refreshes it only every ~20 s) is the fallback if the SNMP series is ever missing. eth8 = the UDM Pro's WAN port.
+WAN_DOWN = 'sum(rate(ifHCInOctets{ifDescr="eth8"}[10s])) * 8 or sum(unpoller_device_wan_receive_rate_bytes) * 8'
+WAN_UP = 'sum(rate(ifHCOutOctets{ifDescr="eth8"}[10s])) * 8 or sum(unpoller_device_wan_transmit_rate_bytes) * 8'
 TEMP = 'max by (host) (node_hwmon_temp_celsius{chip=~"platform_coretemp.*"})'
 
 panels = []
@@ -109,9 +113,9 @@ panels += [
     stat("Ping 1.1.1.1", (4, y, 4, 3),
          [target('probe_icmp_duration_seconds{job="ping", name="Cloudflare", phase="rtt"} * 1000')],
          unit="ms", decimals=1, thresholds=steps(GREEN, 30, YELLOW, 80, RED), graph=True),
-    stat("Download", (8, y, 4, 3), [target("sum(unpoller_device_wan_receive_rate_bytes) * 8")],
+    stat("Download", (8, y, 4, 3), [target(WAN_DOWN)],
          unit="bps", thresholds=steps(BLUE), graph=True),
-    stat("Upload", (12, y, 4, 3), [target("sum(unpoller_device_wan_transmit_rate_bytes) * 8")],
+    stat("Upload", (12, y, 4, 3), [target(WAN_UP)],
          unit="bps", thresholds=steps(BLUE), graph=True),
     stat("Clients", (16, y, 4, 3), [target('sum(unpoller_site_users{subsystem=~"lan|wlan"})')],
          thresholds=steps(BLUE), decimals=0),
@@ -175,8 +179,8 @@ panels += [
                        ' or ' + UNIFI("100 * unpoller_device_cpu_utilization_ratio"), "{{host}}")],
                unit="percent", max=100),
     timeseries("Internet traffic", (12, y, 12, 5),
-               [target("sum(unpoller_device_wan_receive_rate_bytes) * 8", "down", "A"),
-                target("sum(unpoller_device_wan_transmit_rate_bytes) * 8", "up", "B")], unit="bps"),
+               [target(WAN_DOWN, "down", "A"),
+                target(WAN_UP, "up", "B")], unit="bps"),
 ]
 
 # --- Row 4: the-ark storage (+ cache temp) and busiest containers (h=5) ---
