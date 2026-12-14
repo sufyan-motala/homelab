@@ -22,8 +22,8 @@ kiosk_user: kiosk
 kiosk_disable_outputs: [eDP-1] # the board's unused eDP header reports "connected"; only drive HDMI
 grafana_url: http://192.168.1.201:3030 # Grafana in the ops stack on the-ark
 # Left half: Grafana (kiosk + _dash.hide* = no top bar or time picker). Right half: any web page.
-kiosk_left_url: "{{ grafana_url }}/d/homelab/homelab?kiosk&_dash.hideTimePicker&_dash.hideVariables&_dash.hideLinks&refresh=5s"
-kiosk_right_url: "http://192.168.1.201:9123/" # labsky galaxy dashboard (ops stack); usage page is http://192.168.1.201:9122/
+kiosk_left_url: "{{ grafana_url }}/d/homelab/homelab?kiosk&_dash.hideTimePicker&_dash.hideVariables&_dash.hideLinks&refresh=2s" # 2s, not 1s: measured on argus, a 1s refresh costs labsky ~8 fps (the N3700 is CPU-bound)
+kiosk_right_url: "http://192.168.1.201:9123/?q=1" # q=1: highest render tier argus (HD 405) holds at 60 fps; auto probes tier 2 and stutters. labsky galaxy dashboard (ops stack); usage page is http://192.168.1.201:9122/
 kiosk_split: "1fr 1fr" # CSS grid columns: left right
 kiosk_left_zoom: 1
 kiosk_right_zoom: 1 # labsky lays itself out for any pane size

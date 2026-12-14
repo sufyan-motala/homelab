@@ -258,7 +258,7 @@ panels.append({"id": next(_ids), "type": "text", "title": "", "transparent": Tru
 
 dashboard = {
     "uid": "homelab", "title": "Homelab", "tags": ["homelab", "argus"], "timezone": "browser",
-    "editable": False, "graphTooltip": 1, "refresh": "1s", "schemaVersion": 41, "version": 1,
+    "editable": False, "graphTooltip": 1, "refresh": "2s", "schemaVersion": 41, "version": 1,
     "time": {"from": "now-6h", "to": "now"}, "timepicker": {"refresh_intervals": ["1s", "2s", "5s", "10s", "30s", "1m", "5m"]},
     "templating": {"list": []}, "annotations": {"list": []}, "links": [], "panels": panels,
 }
