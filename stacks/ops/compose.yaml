@@ -202,6 +202,7 @@ services:
       TAUTULLI_API_KEY: ${TAUTULLI_API_KEY}
       SABNZBD_URL: http://sabnzbd:8080
       SABNZBD_API_KEY: ${SABNZBD_API_KEY}
+      LABSKY_EVENT_MAX_AGE_HOURS: 72
       UNRAID_URL: http://192.168.1.201
       UNRAID_API_KEY: ${UNRAID_API_KEY}
       RADARR_URL: http://radarr:7878
