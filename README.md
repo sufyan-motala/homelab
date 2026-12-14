@@ -102,6 +102,7 @@ Komodo `config_files` (set in each Stack's config in Komodo, not in this repo):
 | --- | --- | --- |
 | ops | `homepage/bookmarks.yaml`, `docker.yaml`, `services.yaml`, `settings.yaml`, `widgets.yaml` | homepage |
 | ops | `monitoring/prometheus.yml`, `monitoring/blackbox.yml`, `monitoring/snmp.yml` | prometheus, blackbox, snmp-exporter |
+| ops | `labsky/queries.json` | labsky |
 | ops | `monitoring/grafana/provisioning/datasources/datasource.yml`, `monitoring/grafana/provisioning/dashboards/provider.yml` | grafana |
 | media | `recyclarr.yml` | recyclarr |
 | mediacms | `local_settings.py` | mediacms |

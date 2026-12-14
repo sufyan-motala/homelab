@@ -1,0 +1,94 @@
+[
+  {
+    "name": "host-cpu",
+    "query": "100 * (1 - avg by (host) (rate(node_cpu_seconds_total{mode=\"idle\"}[1m])))",
+    "label": "{host}", "unit": "%", "bodies": false, "parent": "key:host:{host}",
+    "step": 25, "eventText": "{host} CPU {prev}% → {value}%",
+    "warnAbove": 90, "critAbove": 98, "detail": "{host} CPU hot: {value}%"
+  },
+  {
+    "name": "host-mem",
+    "query": "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)",
+    "label": "{host}", "unit": "%", "bodies": false, "parent": "key:host:{host}",
+    "warnAbove": 90, "critAbove": 96, "detail": "{host} memory at {value}%"
+  },
+  {
+    "name": "host-disk",
+    "query": "max by (host) (100 * (1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs|iso9660\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs|iso9660\"}))",
+    "label": "{host}", "unit": "%", "bodies": false, "parent": "key:host:{host}",
+    "warnAbove": 85, "critAbove": 95, "detail": "{host} disk {value}% full"
+  },
+  {
+    "name": "gpu-load",
+    "query": "100 * nvidia_smi_utilization_gpu_ratio",
+    "label": "GPU", "unit": "%", "bodies": false, "parent": "key:host:{host}",
+    "step": 20, "eventText": "GPU busy {prev}% → {value}%"
+  },
+  {
+    "name": "gpu-power",
+    "query": "nvidia_smi_power_draw_watts",
+    "label": "GPU", "unit": "W", "bodies": false, "parent": "key:host:{host}",
+    "step": 40, "eventText": "GPU draw {prev} W → {value} W"
+  },
+  {
+    "name": "gpu-temp",
+    "query": "nvidia_smi_temperature_gpu",
+    "label": "GPU", "unit": "°C", "bodies": false, "parent": "key:host:{host}",
+    "step": 8, "eventText": "GPU {prev}°C → {value}°C",
+    "warnAbove": 80, "critAbove": 87, "detail": "GPU hot: {value}°C"
+  },
+  {
+    "name": "gpu-encoder",
+    "query": "nvidia_smi_encoder_stats_session_count",
+    "label": "NVENC", "bodies": false, "parent": "key:host:{host}",
+    "step": 1, "eventText": "hardware encoder sessions {prev} → {value}"
+  },
+  {
+    "name": "wan-down",
+    "query": "rate(ifHCInOctets{instance=\"192.168.1.1\",ifDescr=\"eth8\"}[30s]) * 8 / 1e6",
+    "label": "WAN down", "unit": " Mb/s", "bodies": false, "parent": "key:core",
+    "step": 100, "eventText": "WAN download {prev} → {value} Mb/s"
+  },
+  {
+    "name": "wan-up",
+    "query": "rate(ifHCOutOctets{instance=\"192.168.1.1\",ifDescr=\"eth8\"}[30s]) * 8 / 1e6",
+    "label": "WAN up", "unit": " Mb/s", "bodies": false, "parent": "key:core",
+    "step": 50, "eventText": "WAN upload {prev} → {value} Mb/s"
+  },
+  {
+    "name": "dns-qps",
+    "query": "sum(rate(technitium_queries_total[1m]))",
+    "label": "DNS", "unit": " q/s", "bodies": false, "parent": "~technitium",
+    "step": 5, "eventText": "DNS load {prev} → {value} queries/s"
+  },
+  {
+    "name": "net-clients",
+    "query": "sum(unpoller_site_users{subsystem=~\"lan|wlan\"})",
+    "label": "clients", "bodies": false, "parent": "key:core",
+    "step": 2, "eventText": "network clients {prev} → {value}"
+  },
+  {
+    "name": "container-cpu",
+    "query": "100 * sum by (name) (rate(container_cpu_usage_seconds_total{name!=\"\"}[1m]))",
+    "label": "{name}", "unit": "%", "bodies": false, "parent": "key:svc:{name}", "max": 60,
+    "step": 80, "eventText": "{name} CPU {prev}% → {value}%"
+  },
+  {
+    "name": "probe-slow",
+    "query": "1000 * probe_duration_seconds{job=\"http\"}",
+    "label": "{name}", "unit": " ms", "bodies": false, "parent": "~{name}", "max": 40,
+    "warnAbove": 750, "critAbove": 3000, "detail": "{name} slow: {value} ms"
+  },
+  {
+    "name": "nvme-temp",
+    "query": "nvme_temperature_celsius",
+    "label": "{host} NVMe", "unit": "°C", "bodies": false, "parent": "key:host:{host}",
+    "warnAbove": 65, "critAbove": 75, "detail": "{host} NVMe hot: {value}°C"
+  },
+  {
+    "name": "apt-pending",
+    "query": "apt_upgrades_pending",
+    "label": "{host}", "bodies": false, "parent": "key:host:{host}",
+    "step": 1, "eventText": "{host}: apt upgrades pending {prev} → {value}"
+  }
+]

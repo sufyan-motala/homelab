@@ -264,6 +264,12 @@ services:
       WIREGUARD_SHOW_NAMES: "1"
       LABSKY_AGENTS: jarvis@key:svc:hermes
       LABSKY_EVENT_TOKEN: ${LABSKY_EVENT_TOKEN}
+      # Custom PromQL rules (activity-log commentary: CPU/GPU/WAN/DNS/container moves, hot disks, slow probes).
+      # Edit labsky/queries.json; it is in Komodo's config_files for this stack, so a push restarts labsky only.
+      LABSKY_PROMETHEUS_QUERIES_FILE: /etc/labsky/queries.json
+      LABSKY_PROMETHEUS_QUERIES_INTERVAL: "5000"
+    volumes:
+      - ./labsky:/etc/labsky:ro # a directory, not the single file: git rewrites the file on every pull
     deploy:
       resources:
         limits:
