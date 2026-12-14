@@ -133,16 +133,16 @@ Real values live only in each Komodo Stack's **Environment**. Komodo writes them
 | --- | --- | --- |
 | `TECHNITIUM_ADMIN_PASSWORD` | ai | Admin password of oracle's Technitium (`infra/technitium/configure.sh` and Ansible log in with it; no stack deploys it) |
 | `CLOUDFLARE_TUNNEL_TOKEN` | network | Cloudflare Zero Trust → Networks → Tunnels → the tunnel → token (passed to cloudflared as `TUNNEL_TOKEN`, not on the command line) |
-| `SONARR_API_KEY`, `RADARR_API_KEY` | media, ops, ai | Sonarr / Radarr → Settings → General → API Key (recyclarr reads them via `!env_var` in `recyclarr.yml`) |
+| `SONARR_API_KEY`, `RADARR_API_KEY` | media, ops, ai | Sonarr / Radarr → Settings → General → API Key (also read by labsky) (recyclarr reads them via `!env_var` in `recyclarr.yml`) |
 | `RECYCLARR_API_KEY` | media | Recyclarr's own key for its built-in API (port 7982 inside the container). Not a Sonarr/Radarr key |
-| `PROWLARR_API_KEY`, `BAZARR_API_KEY` | ops, ai | Settings → General → API Key |
+| `PROWLARR_API_KEY`, `BAZARR_API_KEY` | ops, ai | Settings → General → API Key (also read by labsky) |
 | `SABNZBD_API_KEY` | ops, ai | SABnzbd → Config → General → API Key (also read by labsky) |
 | `TAUTULLI_API_KEY` | ops, ai | Tautulli → Settings → Web Interface → API Key (also read by labsky) |
-| `SEERR_API_KEY` | ops, ai | Seerr → Settings → General → API Key |
+| `SEERR_API_KEY` | ops, ai | Seerr → Settings → General → API Key (also read by labsky) |
 | `PLEX_TOKEN` | ops, ai | `PlexOnlineToken` in `/mnt/user/appdata/binhex-plex/Plex Media Server/Preferences.xml` |
 | `HASS_TOKEN` | ops, ai | Home Assistant → Profile → Security → Long-lived access tokens |
 | `TECHNITIUM_TOKEN` | ops | Token on **oracle**'s Technitium (http://192.168.1.2:5380 → Administration → Sessions → Create Token, named `homepage`) |
-| `UNRAID_API_KEY` | ops, ai | Unraid → Settings → Management Access → API Keys (Viewer role) |
+| `UNRAID_API_KEY` | ops, ai | Unraid → Settings → Management Access → API Keys (Viewer role) (also read by labsky) |
 | `UNIFI_API_KEY` | ops, ai | UniFi Network → Settings → Control Plane → Integrations |
 | `KOMODO_API_KEY`, `KOMODO_API_SECRET` | ops, ai | Komodo → Settings → Users → `ai_agent` → New API Key |
 | `KRUSADER_VNC_PASSWORD` | ops | Chosen freely (Krusader web VNC) |
