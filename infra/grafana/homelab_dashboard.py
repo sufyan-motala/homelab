@@ -98,9 +98,13 @@ def UNIFI(expr):
     return f'max by (host) (label_replace({expr}, "host", "$1", "name", "(.+)"))'
 
 # WAN throughput: live interface counters from the UDM over SNMP (snmp job, 2 s) first; unpoller's rate (the UniFi
-# controller refreshes it only every ~20 s) is the fallback if the SNMP series is ever missing. eth8 = the UDM Pro's WAN port.
-WAN_DOWN = 'sum(rate(ifHCInOctets{ifDescr="eth8"}[10s])) * 8 or sum(unpoller_device_wan_receive_rate_bytes) * 8'
-WAN_UP = 'sum(rate(ifHCOutOctets{ifDescr="eth8"}[10s])) * 8 or sum(unpoller_device_wan_transmit_rate_bytes) * 8'
+# controller refreshes it only every ~20 s) is the fallback if the SNMP series is ever missing. The WAN interface is not
+# hardcoded: unpoller labels its WAN series with `port` (eth8 on this UDM Pro), which is matched to SNMP's `ifDescr`.
+def _wan(oct_, m):
+    ports = f'label_replace(unpoller_device_wan_{m}_rate_bytes, "ifDescr", "$1", "port", "(.*)")'
+    return f'sum(rate({oct_}[10s]) and on (ifDescr) {ports}) * 8 or sum(unpoller_device_wan_{m}_rate_bytes) * 8'
+WAN_DOWN = _wan("ifHCInOctets", "receive")
+WAN_UP = _wan("ifHCOutOctets", "transmit")
 TEMP = 'max by (host) (node_hwmon_temp_celsius{chip=~"platform_coretemp.*"})'
 
 panels = []

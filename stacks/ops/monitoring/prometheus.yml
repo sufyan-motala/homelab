@@ -86,7 +86,7 @@ scrape_configs:
       - targets: ["unpoller:9130"]
 
   # UDM Pro WAN throughput over SNMP (snmp-exporter): live interface byte counters, scraped every 2 s. unpoller's WAN rate
-  # comes from the UniFi controller, which only refreshes it about every 20 s. The dashboard and labsky rate() eth8.
+  # comes from the UniFi controller, which only refreshes it about every 20 s. The dashboard and labsky match the WAN port by name (unpoller `port` = SNMP `ifDescr`).
   - job_name: snmp
     scrape_interval: 2s
     scrape_timeout: 2s
