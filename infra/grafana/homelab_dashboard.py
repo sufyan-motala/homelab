@@ -196,27 +196,21 @@ panels += [
         decimals=0, min=0),
 ]
 
-# --- Row 5: the-ark GPU as one thin strip (h=3) ---
+# --- Row 5: the-ark GPU (half width) beside the DNS tiles (h=3) ---
 y += 4
-panels.append(stat("the-ark GPU", (0, y, 24, 3), [
+panels.append(stat("the-ark GPU", (0, y, 12, 3), [
     target("nvidia_smi_utilization_gpu_ratio * 100", "Load", "A"),
     target("100 * nvidia_smi_memory_used_bytes / nvidia_smi_memory_total_bytes", "VRAM", "C"),
     target("nvidia_smi_temperature_gpu", "Temp", "B"),
     target("nvidia_smi_power_draw_watts", "Power", "D"),
-], text_mode="value_and_name", text_size=26, title_size=15, overrides=[
+], text_mode="value_and_name", text_size=22, title_size=14, overrides=[
     by_ref("A", unit="percent", decimals=0, thresholds=steps(GREEN, 80, YELLOW, 95, RED)),
     by_ref("B", unit="celsius", decimals=0, thresholds=steps(GREEN, 75, YELLOW, 85, RED)),
     by_ref("C", unit="percent", decimals=0, thresholds=steps(GREEN, 85, YELLOW, 95, RED)),
     by_ref("D", unit="watt", decimals=0, thresholds=steps(BLUE)),
 ]))
 
-# --- Row 6: network gear + DNS (h=3) ---
-y += 3
 panels += [
-    stat("UniFi", (0, y, 12, 3), [target("unpoller_device_uptime_seconds > bool 0", "{{name}}")],
-         mappings=[{"type": "value", "options": {"0": {"text": "OFFLINE", "color": RED},
-                                                 "1": {"text": "ONLINE", "color": GREEN}}}],
-         color_mode="background", text_mode="value_and_name", thresholds=steps(RED, 1, GREEN)),
     stat("Cache hit", (12, y, 4, 3), [target(
         "100 * sum(rate(technitium_cached_total[15m])) / sum(rate(technitium_queries_total[15m]))")],
         unit="percent", decimals=0, thresholds=steps(ORANGE, 50, GREEN)),
@@ -226,6 +220,22 @@ panels += [
     stat("DNS fails", (20, y, 4, 3), [target(
         "100 * sum(rate(technitium_server_failure_total[15m])) / sum(rate(technitium_queries_total[15m]))")],
         unit="percent", decimals=1, thresholds=steps(GREEN, 1, YELLOW, 5, RED)),
+]
+# --- Row 6: Wi-Fi health (h=3) ---
+y += 3
+SAT = 'unpoller_client_satisfaction_ratio{ap_name!=""}'
+panels += [
+    stat("Wi-Fi clients per AP", (0, y, 6, 3), [target(
+        'sum by (name) (unpoller_device_stations) and on (name) unpoller_device_cpu_utilization_ratio{type="uap"}',
+        "{{name}}")], text_mode="value_and_name", thresholds=steps(BLUE), decimals=0),
+    stat("Busiest client", (6, y, 6, 3), [target(
+        "topk(1, sum by (name) (unpoller_client_receive_rate_bytes + unpoller_client_transmit_rate_bytes))",
+        "{{name}}")], unit="Bps", text_mode="value_and_name", thresholds=steps(BLUE), graph=True),
+    stat("Wi-Fi quality", (12, y, 6, 3), [target(f"100 * avg({SAT})")],
+         unit="percent", decimals=0, thresholds=steps(RED, 80, YELLOW, 90, GREEN), graph=True),
+    # RSSI here is dB above the noise floor; below ~20 dB is a flaky link.
+    stat("Weakest client signal", (18, y, 6, 3), [target('min(unpoller_client_rssi_db{ap_name!=""})')],
+         unit="dB", decimals=0, thresholds=steps(RED, 15, YELLOW, 25, GREEN)),
 ]
 y += 3
 
