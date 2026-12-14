@@ -465,7 +465,7 @@
     {
       "id": 7,
       "type": "table",
-      "title": "Servers",
+      "title": "Servers & network gear",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -474,7 +474,7 @@
         "x": 0,
         "y": 3,
         "w": 24,
-        "h": 6
+        "h": 9
       },
       "targets": [
         {
@@ -482,7 +482,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (host) (up{job=\"node\"})",
+          "expr": "max by (host) (up{job=\"node\"}) or max by (host) (label_replace(unpoller_device_uptime_seconds > bool 0, \"host\", \"$1\", \"name\", \"(.+)\"))",
           "legendFormat": "",
           "refId": "A",
           "instant": true,
@@ -494,7 +494,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * (1 - avg by (host) (rate(node_cpu_seconds_total{mode=\"idle\"}[10s])))",
+          "expr": "100 * (1 - avg by (host) (rate(node_cpu_seconds_total{mode=\"idle\"}[10s]))) or max by (host) (label_replace(100 * unpoller_device_cpu_utilization_ratio, \"host\", \"$1\", \"name\", \"(.+)\"))",
           "legendFormat": "",
           "refId": "B",
           "instant": true,
@@ -506,7 +506,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (host) (100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes))",
+          "expr": "max by (host) (100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) or max by (host) (label_replace(100 * unpoller_device_memory_utilization_ratio, \"host\", \"$1\", \"name\", \"(.+)\"))",
           "legendFormat": "",
           "refId": "C",
           "instant": true,
@@ -530,7 +530,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (host) (node_hwmon_temp_celsius{chip=~\"platform_coretemp.*\"})",
+          "expr": "max by (host) (node_hwmon_temp_celsius{chip=~\"platform_coretemp.*\"}) or max by (host) (label_replace(unpoller_device_temperature_celsius{temp_type=\"cpu\"}, \"host\", \"$1\", \"name\", \"(.+)\"))",
           "legendFormat": "",
           "refId": "E",
           "instant": true,
@@ -542,7 +542,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (host) (node_load5)",
+          "expr": "max by (host) (node_load5) or max by (host) (label_replace(unpoller_device_load_average_5, \"host\", \"$1\", \"name\", \"(.+)\"))",
           "legendFormat": "",
           "refId": "F",
           "instant": true,
@@ -554,7 +554,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (host) (time() - node_boot_time_seconds)",
+          "expr": "max by (host) (time() - node_boot_time_seconds) or max by (host) (label_replace(unpoller_device_uptime_seconds, \"host\", \"$1\", \"name\", \"(.+)\"))",
           "legendFormat": "",
           "refId": "G",
           "instant": true,
@@ -937,9 +937,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 9,
+        "y": 12,
         "w": 12,
-        "h": 7
+        "h": 5
       },
       "targets": [
         {
@@ -1005,9 +1005,9 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 9,
+        "y": 12,
         "w": 12,
-        "h": 7
+        "h": 5
       },
       "targets": [
         {
@@ -1084,9 +1084,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 16,
+        "y": 17,
         "w": 12,
-        "h": 5
+        "h": 4
       },
       "targets": [
         {
@@ -1207,9 +1207,9 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 16,
+        "y": 17,
         "w": 12,
-        "h": 5
+        "h": 4
       },
       "targets": [
         {

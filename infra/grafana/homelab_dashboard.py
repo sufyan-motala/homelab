@@ -93,6 +93,10 @@ RAM = "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)"
 # Main data disk per host: / on oracle and argus, the array (/mnt/user) on the-ark (its / is RAM).
 DISK = ('max by (host) (100 * (1 - node_filesystem_avail_bytes{mountpoint=~"/|/mnt/user"}'
         ' / node_filesystem_size_bytes{mountpoint=~"/|/mnt/user"}))')
+# UniFi gear (unpoller) joins the Servers table as extra rows: its device "name" becomes "host".
+def UNIFI(expr):
+    return f'max by (host) (label_replace({expr}, "host", "$1", "name", "(.+)"))'
+
 TEMP = 'max by (host) (node_hwmon_temp_celsius{chip=~"platform_coretemp.*"})'
 
 panels = []
@@ -121,17 +125,17 @@ panels += [
 # --- Row 2: servers table (h=6) ---
 y += 3
 server_targets = [
-    target('max by (host) (up{job="node"})', ref="A", instant=True, fmt="table"),
-    target(CPU, ref="B", instant=True, fmt="table"),
-    target(f"max by (host) ({RAM})", ref="C", instant=True, fmt="table"),
+    target('max by (host) (up{job="node"}) or ' + UNIFI("unpoller_device_uptime_seconds > bool 0"), ref="A", instant=True, fmt="table"),
+    target(f"{CPU} or " + UNIFI("100 * unpoller_device_cpu_utilization_ratio"), ref="B", instant=True, fmt="table"),
+    target(f"max by (host) ({RAM}) or " + UNIFI("100 * unpoller_device_memory_utilization_ratio"), ref="C", instant=True, fmt="table"),
     target(DISK, ref="D", instant=True, fmt="table"),
-    target(TEMP, ref="E", instant=True, fmt="table"),
-    target("max by (host) (node_load5)", ref="F", instant=True, fmt="table"),
-    target("max by (host) (time() - node_boot_time_seconds)", ref="G", instant=True, fmt="table"),
+    target(f"{TEMP} or " + UNIFI('unpoller_device_temperature_celsius{temp_type="cpu"}'), ref="E", instant=True, fmt="table"),
+    target("max by (host) (node_load5) or " + UNIFI("unpoller_device_load_average_5"), ref="F", instant=True, fmt="table"),
+    target("max by (host) (time() - node_boot_time_seconds) or " + UNIFI("unpoller_device_uptime_seconds"), ref="G", instant=True, fmt="table"),
 ]
 pct_gauge = {"type": "gauge", "mode": "lcd", "valueDisplayMode": "text"}
 servers = panel(
-    "table", "Servers", (0, y, 24, 6), server_targets,
+    "table", "Servers & network gear", (0, y, 24, 9), server_targets,
     custom={"align": "center", "cellOptions": {"type": "auto"}, "inspect": False},
     options={"showHeader": True, "cellHeight": "sm", "footer": {"show": False},
              "sortBy": [{"displayName": "Host", "desc": False}]},
@@ -163,20 +167,20 @@ servers["transformations"] = [
 panels.append(servers)
 
 # --- Row 3: history (h=7) ---
-y += 6
+y += 9
 panels += [
-    timeseries("CPU", (0, y, 12, 7),
+    timeseries("CPU", (0, y, 12, 5),
                [target('100 * (1 - avg by (host) (rate(node_cpu_seconds_total{mode="idle"}[$__rate_interval])))',
                        "{{host}}")], unit="percent", max=100),
-    timeseries("Internet traffic", (12, y, 12, 7),
+    timeseries("Internet traffic", (12, y, 12, 5),
                [target("sum(unpoller_device_wan_receive_rate_bytes) * 8", "down", "A"),
                 target("sum(unpoller_device_wan_transmit_rate_bytes) * 8", "up", "B")], unit="bps"),
 ]
 
 # --- Row 4: the-ark storage (+ cache temp) and busiest containers (h=5) ---
-y += 7
+y += 5
 panels += [
-    bargauge("the-ark storage", (0, y, 12, 5), [
+    bargauge("the-ark storage", (0, y, 12, 4), [
         target('label_replace(label_replace(label_replace(100 * (1 - node_filesystem_avail_bytes{host="the-ark",'
                ' mountpoint=~"/mnt/user|/mnt/cache|/boot"} / node_filesystem_size_bytes),'
                ' "disk", "Array", "mountpoint", "/mnt/user"), "disk", "Cache", "mountpoint", "/mnt/cache"),'
@@ -185,14 +189,14 @@ panels += [
         target('node_hwmon_temp_celsius{host="the-ark", chip="nvme_nvme0"}', "Cache temp", "B"),
     ], unit="percent", thresholds=steps(GREEN, 80, YELLOW, 90, RED), min=0, max=100, decimals=0,
         overrides=[by_ref("B", unit="celsius", max=80, thresholds=steps(GREEN, 55, YELLOW, 70, RED))]),
-    bargauge("Busiest containers", (12, y, 12, 5), [target(
+    bargauge("Busiest containers", (12, y, 12, 4), [target(
         'topk(5, sum by (name) (rate(container_cpu_usage_seconds_total{host="the-ark", name!=""}[10s])) * 100)',
         "{{name}}", instant=True)], unit="percent", thresholds=steps(BLUE, 100, YELLOW, 300, RED),
         decimals=0, min=0),
 ]
 
 # --- Row 5: the-ark GPU as one thin strip (h=3) ---
-y += 5
+y += 4
 panels.append(stat("the-ark GPU", (0, y, 24, 3), [
     target("nvidia_smi_utilization_gpu_ratio * 100", "Load", "A"),
     target("100 * nvidia_smi_memory_used_bytes / nvidia_smi_memory_total_bytes", "VRAM", "C"),
