@@ -1819,7 +1819,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "topk(1, sum by (name) (unpoller_client_receive_rate_bytes + unpoller_client_transmit_rate_bytes))",
+          "expr": "topk(1, sum by (name) (unpoller_client_receive_rate_bytes + unpoller_client_transmit_rate_bytes)) * 8",
           "legendFormat": "{{name}}",
           "refId": "A",
           "instant": true,
@@ -1841,7 +1841,7 @@
               }
             ]
           },
-          "unit": "Bps"
+          "unit": "bps"
         },
         "overrides": []
       },
