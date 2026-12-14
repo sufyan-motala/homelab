@@ -117,6 +117,7 @@ services:
       UP_INFLUXDB_DISABLE: "true"
       UP_PROMETHEUS_HTTP_LISTEN: 0.0.0.0:9130
       UP_POLLER_QUIET: "true"
+      UP_PROMETHEUS_INTERVAL: 10s # response cache; default 60s made WAN/client numbers up to a minute old
 
   blackbox: # ping, DNS and HTTP probes (targets in monitoring/prometheus.yml)
     image: prom/blackbox-exporter:latest
@@ -203,6 +204,20 @@ services:
       SABNZBD_URL: http://sabnzbd:8080
       SABNZBD_API_KEY: ${SABNZBD_API_KEY}
       LABSKY_EVENT_MAX_AGE_HOURS: 72
+      # argus is a private wall in the house: show titles, viewers, download names and client names.
+      TAUTULLI_SHOW_TITLES: "1"
+      SABNZBD_SHOW_NAMES: "1"
+      ARR_SHOW_TITLES: "1"
+      LABSKY_PROMETHEUS_CLIENT_NAMES: "1"
+      # Near-realtime: poll about as fast as Prometheus scrapes (5-10 s); pushed to the screen every 0.5 s.
+      LABSKY_FLUSH_MS: "500"
+      LABSKY_PROMETHEUS_INTERVAL: "5000"
+      LABSKY_DOCKER_INTERVAL: "5000"
+      LABSKY_TAUTULLI_INTERVAL: "5000"
+      LABSKY_SABNZBD_INTERVAL: "3000"
+      LABSKY_ARR_INTERVAL: "10000"
+      LABSKY_UNRAID_INTERVAL: "15000"
+      LABSKY_SERVICES_INTERVAL: "5000"
       UNRAID_URL: http://192.168.1.201
       UNRAID_API_KEY: ${UNRAID_API_KEY}
       RADARR_URL: http://radarr:7878
