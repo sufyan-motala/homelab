@@ -155,7 +155,9 @@ services:
       - /dev/kmsg
     command:
       - --docker_only=true
-      - --housekeeping_interval=30s
+      - --housekeeping_interval=2s # matches the 2s Prometheus scrape; at 30s the realtime dashboard (10s rate window) had no samples to rate
+      - --max_housekeeping_interval=2s
+      - --allow_dynamic_housekeeping=false # idle containers otherwise back off to 60s
       - --store_container_labels=false
       - --disable_metrics=advtcp,cpu_topology,cpuset,disk,diskIO,hugetlb,memory_numa,percpu,process,referenced_memory,resctrl,sched,tcp,udp
     volumes:
