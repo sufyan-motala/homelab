@@ -97,6 +97,7 @@ DISK = ('max by (host) (100 * (1 - node_filesystem_avail_bytes{mountpoint=~"/|/m
 def UNIFI(expr):
     return f'max by (host) (label_replace({expr}, "host", "$1", "name", "(.+)"))'
 
+# (`or on (name)`: a plain `or` keeps unpoller's series too, and `max by (host)` would then show the larger of the two.)
 # UniFi device health straight from each device over SNMP (job snmp-devices, 5 s; its `name` label = the UniFi device name),
 # with unpoller (controller data, ~20 s old) as the fallback. CPU: live tick rates (UDM, switch) else hrProcessorLoad (APs, a
 # 1 min average). RAM excludes buffers and page cache (what is really in use). Uptime stays on unpoller: sysUpTime on the UDM is
@@ -145,11 +146,11 @@ panels += [
 y += 3
 server_targets = [
     target('max by (host) (up{job="node"}) or ' + UNIFI("unpoller_device_uptime_seconds > bool 0"), ref="A", instant=True, fmt="table"),
-    target(f"{CPU} or " + UNIFI(SNMP_CPU + " or 100 * unpoller_device_cpu_utilization_ratio"), ref="B", instant=True, fmt="table"),
-    target(f"max by (host) ({RAM}) or " + UNIFI(SNMP_RAM + " or 100 * unpoller_device_memory_utilization_ratio"), ref="C", instant=True, fmt="table"),
+    target(f"{CPU} or " + UNIFI(SNMP_CPU + " or on (name) 100 * unpoller_device_cpu_utilization_ratio"), ref="B", instant=True, fmt="table"),
+    target(f"max by (host) ({RAM}) or " + UNIFI(SNMP_RAM + " or on (name) 100 * unpoller_device_memory_utilization_ratio"), ref="C", instant=True, fmt="table"),
     target(DISK, ref="D", instant=True, fmt="table"),
-    target(f"{TEMP} or " + UNIFI(SNMP_TEMP + ' or unpoller_device_temperature_celsius{temp_type="cpu"}'), ref="E", instant=True, fmt="table"),
-    target("max by (host) (node_load5) or " + UNIFI(SNMP_LOAD5 + " or unpoller_device_load_average_5"), ref="F", instant=True, fmt="table"),
+    target(f"{TEMP} or " + UNIFI(SNMP_TEMP + ' or on (name) unpoller_device_temperature_celsius{temp_type="cpu"}'), ref="E", instant=True, fmt="table"),
+    target("max by (host) (node_load5) or " + UNIFI(SNMP_LOAD5 + " or on (name) unpoller_device_load_average_5"), ref="F", instant=True, fmt="table"),
     target("max by (host) (time() - node_boot_time_seconds) or " + UNIFI("unpoller_device_uptime_seconds"), ref="G", instant=True, fmt="table"),
 ]
 pct_gauge = {"type": "gauge", "mode": "lcd", "valueDisplayMode": "text"}
@@ -191,7 +192,7 @@ y += 9
 panels += [
     timeseries("CPU", (0, y, 12, 5),
                [target('100 * (1 - avg by (host) (rate(node_cpu_seconds_total{mode="idle"}[$__rate_interval])))'
-                       ' or ' + UNIFI(SNMP_CPU + " or 100 * unpoller_device_cpu_utilization_ratio"), "{{host}}")],
+                       ' or ' + UNIFI(SNMP_CPU + " or on (name) 100 * unpoller_device_cpu_utilization_ratio"), "{{host}}")],
                unit="percent", max=100),
     timeseries("Internet traffic", (12, y, 12, 5),
                [target(WAN_DOWN, "down", "A"),
