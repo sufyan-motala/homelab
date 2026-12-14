@@ -81,7 +81,7 @@ scrape_configs:
   # UniFi (UDM Pro, switch, APs, clients, WAN)
   - job_name: unifi # unpoller caches 5s (UP_PROMETHEUS_INTERVAL), so scraping faster adds nothing
     scrape_interval: 5s
-    scrape_timeout: 10s
+    scrape_timeout: 4s
     static_configs:
       - targets: ["unpoller:9130"]
 
