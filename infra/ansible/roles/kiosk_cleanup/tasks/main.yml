@@ -1,0 +1,66 @@
+# Strips argus down to what a display box needs: no man pages, installer leftovers, mDNS, battery daemon,
+# test/media tools, unused hardware drivers or periodic collectors. Idempotent: safe to re-run. Everything it
+# removes is listed in inventory/group_vars/argus.yml (kiosk_cleanup_*), so adding a package there is the way to
+# keep argus clean; installing something by hand on argus gets reported by the audit task below.
+
+# Packages that must survive autoremove even though apt considers them "auto" (they were pulled in by task-ssh-server,
+# which is itself removed). Installing marks them manually installed.
+- name: Pin essential packages as manually installed
+  ansible.builtin.apt:
+    name: "{{ kiosk_cleanup_keep }}"
+    state: present
+
+- name: Purge unneeded packages
+  ansible.builtin.apt:
+    name: "{{ kiosk_cleanup_packages }}"
+    state: absent
+    purge: true
+    autoremove: true
+
+- name: Clean the apt cache
+  ansible.builtin.command: apt-get clean
+  changed_when: false # always exits 0; reporting "changed" every run would hide real changes
+
+# Units that do nothing useful on a display box. A missing unit (package gone) is fine.
+- name: Disable unneeded units
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: false
+    state: stopped
+  loop: "{{ kiosk_cleanup_units }}"
+  register: kiosk_cleanup_unit_result
+  failed_when: kiosk_cleanup_unit_result.failed and 'Could not find' not in (kiosk_cleanup_unit_result.msg | default(''))
+
+# No Bluetooth, sound or joystick on this wall. Takes effect at next boot (and unloads now where possible).
+- name: Blacklist unused kernel modules
+  ansible.builtin.copy:
+    dest: /etc/modprobe.d/90-kiosk-blacklist.conf
+    mode: "0644"
+    content: |
+      # Managed by ansible (infra/ansible/roles/kiosk_cleanup). Edit inventory/group_vars/argus.yml.
+      {% for m in kiosk_cleanup_blacklist_modules %}
+      blacklist {{ m }}
+      install {{ m }} /bin/false
+      {% endfor %}
+  notify: Rebuild initramfs
+
+- name: Unload blacklisted modules that are loaded now
+  ansible.builtin.command: modprobe -r {{ item }}
+  loop: "{{ kiosk_cleanup_blacklist_modules }}"
+  register: kiosk_cleanup_unload
+  changed_when: false # modprobe -r exits 0 for a module that is not loaded, so it cannot report a real change
+  failed_when: false
+
+# Reporting only: manually installed packages that are not in the allow-list. Never removes anything.
+- name: List manually installed packages
+  ansible.builtin.command: apt-mark showmanual
+  register: kiosk_cleanup_manual
+  changed_when: false
+  check_mode: false
+
+- name: Report packages outside the allow-list (audit)
+  ansible.builtin.debug:
+    msg: "Not in kiosk_cleanup_known (review, then add to kiosk_cleanup_known or kiosk_cleanup_packages): {{ kiosk_cleanup_unknown | join(' ') }}"
+  vars:
+    kiosk_cleanup_unknown: "{{ kiosk_cleanup_manual.stdout_lines | difference(kiosk_cleanup_known) | difference(kiosk_cleanup_keep) | reject('match', '^lib') | list }}"
+  when: kiosk_cleanup_unknown | length > 0

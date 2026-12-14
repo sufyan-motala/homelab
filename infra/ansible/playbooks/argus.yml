@@ -4,6 +4,7 @@
   roles:
     - base
     - kiosk_tuning
+    - kiosk_cleanup
     - static_ip
     - node_exporter
     - kiosk
