@@ -88,7 +88,7 @@ def by_name(name, **props):
             "properties": [{"id": k, "value": v} for k, v in props.items()]}
 
 
-CPU = '100 * (1 - avg by (host) (rate(node_cpu_seconds_total{mode="idle"}[2m])))'
+CPU = '100 * (1 - avg by (host) (rate(node_cpu_seconds_total{mode="idle"}[10s])))'
 RAM = "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)"
 # Main data disk per host: / on oracle and argus, the array (/mnt/user) on the-ark (its / is RAM).
 DISK = ('max by (host) (100 * (1 - node_filesystem_avail_bytes{mountpoint=~"/|/mnt/user"}'
@@ -186,7 +186,7 @@ panels += [
     ], unit="percent", thresholds=steps(GREEN, 80, YELLOW, 90, RED), min=0, max=100, decimals=0,
         overrides=[by_ref("B", unit="celsius", max=80, thresholds=steps(GREEN, 55, YELLOW, 70, RED))]),
     bargauge("Busiest containers", (12, y, 12, 5), [target(
-        'topk(5, sum by (name) (rate(container_cpu_usage_seconds_total{host="the-ark", name!=""}[2m])) * 100)',
+        'topk(5, sum by (name) (rate(container_cpu_usage_seconds_total{host="the-ark", name!=""}[10s])) * 100)',
         "{{name}}", instant=True)], unit="percent", thresholds=steps(BLUE, 100, YELLOW, 300, RED),
         decimals=0, min=0),
 ]
@@ -239,8 +239,8 @@ panels.append({"id": next(_ids), "type": "text", "title": "", "transparent": Tru
 
 dashboard = {
     "uid": "homelab", "title": "Homelab", "tags": ["homelab", "argus"], "timezone": "browser",
-    "editable": False, "graphTooltip": 1, "refresh": "5s", "schemaVersion": 41, "version": 1,
-    "time": {"from": "now-6h", "to": "now"}, "timepicker": {"refresh_intervals": ["5s", "10s", "30s", "1m", "5m"]},
+    "editable": False, "graphTooltip": 1, "refresh": "1s", "schemaVersion": 41, "version": 1,
+    "time": {"from": "now-6h", "to": "now"}, "timepicker": {"refresh_intervals": ["1s", "2s", "5s", "10s", "30s", "1m", "5m"]},
     "templating": {"list": []}, "annotations": {"list": []}, "links": [], "panels": panels,
 }
 

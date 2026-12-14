@@ -1,7 +1,7 @@
 # Prometheus for the whole homelab (ops stack on the-ark). Shown on argus's screen via Grafana.
 # A change here restarts only the prometheus service (Komodo config_files).
 global:
-  scrape_interval: 5s # near-realtime for argus's screen (Grafana refresh is 5s); slower jobs override below
+  scrape_interval: 5s # default; the dashboard's live jobs (node, gpu, cadvisor) override with 1-2s below
   scrape_timeout: 4s
   evaluation_interval: 15s
 
@@ -11,19 +11,37 @@ scrape_configs:
       - targets: ["localhost:9090"]
 
   # Hosts: node-exporter (the-ark: ops stack, host network) / prometheus-node-exporter (oracle, argus: Ansible)
+  # Realtime: the-ark every 1s, the two small hosts every 2s (argus is the display box: a node scrape costs it ~0.25 s CPU each).
+  # Both keep job="node" so every dashboard and labsky query is unchanged. Series nobody reads are dropped (systemd units,
+  # per-interface error counters, collector timings) to keep the TSDB small at this scrape rate.
   - job_name: node
+    scrape_interval: 1s
+    scrape_timeout: 1s
     static_configs:
       - targets: ["192.168.1.201:9100"]
         labels: {host: the-ark}
+    metric_relabel_configs: &node_slim
+      - source_labels: [__name__]
+        regex: node_(systemd_.*|scrape_collector_.*|cpu_guest_seconds_total|cpu_scaling_governor|network_(carrier_.*|iface_.*|receive_(fifo|drop|compressed|errs|nohandler|frame|multicast)_total|transmit_(fifo|drop|compressed|errs|carrier|colls)_total|address_assign_type|device_id|flags|mtu_bytes|net_dev_group|protocol_type|info))
+        action: drop
+
+  - job_name: node-edge
+    scrape_interval: 2s
+    scrape_timeout: 2s
+    static_configs:
       - targets: ["192.168.1.2:9100"]
         labels: {host: oracle}
       - targets: ["192.168.1.203:9100"]
         labels: {host: argus}
+    relabel_configs:
+      - target_label: job
+        replacement: node
+    metric_relabel_configs: *node_slim
 
   # Containers on the-ark. Keep only what the dashboard uses: cAdvisor is chatty.
   - job_name: cadvisor
-    scrape_interval: 10s
-    scrape_timeout: 8s
+    scrape_interval: 2s
+    scrape_timeout: 2s
     static_configs:
       - targets: ["cadvisor:8080"]
         labels: {host: the-ark}
@@ -37,6 +55,8 @@ scrape_configs:
 
   # RTX 3060 Ti on the-ark
   - job_name: gpu
+    scrape_interval: 1s
+    scrape_timeout: 1s
     static_configs:
       - targets: ["nvidia-gpu-exporter:9835"]
         labels: {host: the-ark}
@@ -59,8 +79,8 @@ scrape_configs:
         replacement: technitium_$1
 
   # UniFi (UDM Pro, switch, APs, clients, WAN)
-  - job_name: unifi # unpoller caches 10s (UP_PROMETHEUS_INTERVAL), so scraping faster adds nothing
-    scrape_interval: 10s
+  - job_name: unifi # unpoller caches 5s (UP_PROMETHEUS_INTERVAL), so scraping faster adds nothing
+    scrape_interval: 5s
     scrape_timeout: 10s
     static_configs:
       - targets: ["unpoller:9130"]

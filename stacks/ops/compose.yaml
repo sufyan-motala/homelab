@@ -88,6 +88,7 @@ services:
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_AUTH_ANONYMOUS_HIDE_VERSION: "true"
       GF_SECURITY_ALLOW_EMBEDDING: "true" # the kiosk shows Grafana in an iframe
+      GF_DASHBOARDS_MIN_REFRESH_INTERVAL: 1s # allow the kiosk dashboard to refresh every second (default floor is 5s)
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/homelab.json
       GF_USERS_DEFAULT_THEME: dark
       GF_PANELS_DISABLE_SANITIZE_HTML: "true" # lets the dashboard's CSS panel run (black theme, no footer); LAN-only, editing is off
@@ -117,7 +118,7 @@ services:
       UP_INFLUXDB_DISABLE: "true"
       UP_PROMETHEUS_HTTP_LISTEN: 0.0.0.0:9130
       UP_POLLER_QUIET: "true"
-      UP_PROMETHEUS_INTERVAL: 10s # response cache; default 60s made WAN/client numbers up to a minute old
+      UP_PROMETHEUS_INTERVAL: 5s # response cache; default 60s made WAN/client numbers up to a minute old
 
   blackbox: # ping, DNS and HTTP probes (targets in monitoring/prometheus.yml)
     image: prom/blackbox-exporter:latest
@@ -210,14 +211,16 @@ services:
       ARR_SHOW_TITLES: "1"
       LABSKY_PROMETHEUS_CLIENT_NAMES: "1"
       # Near-realtime: poll about as fast as Prometheus scrapes (5-10 s); pushed to the screen every 0.5 s.
-      LABSKY_FLUSH_MS: "500"
-      LABSKY_PROMETHEUS_INTERVAL: "5000"
-      LABSKY_DOCKER_INTERVAL: "5000"
-      LABSKY_TAUTULLI_INTERVAL: "5000"
-      LABSKY_SABNZBD_INTERVAL: "3000"
-      LABSKY_ARR_INTERVAL: "10000"
-      LABSKY_UNRAID_INTERVAL: "15000"
-      LABSKY_SERVICES_INTERVAL: "5000"
+      LABSKY_FLUSH_MS: "250"
+      LABSKY_PROMETHEUS_INTERVAL: "1000"
+      LABSKY_DOCKER_INTERVAL: "2000"
+      LABSKY_TAUTULLI_INTERVAL: "3000"
+      LABSKY_SABNZBD_INTERVAL: "2000"
+      LABSKY_ARR_INTERVAL: "5000"
+      LABSKY_UNRAID_INTERVAL: "10000"
+      LABSKY_SERVICES_INTERVAL: "2000"
+      LABSKY_KOMODO_INTERVAL: "5000"
+      LABSKY_HA_INTERVAL: "3000"
       UNRAID_URL: http://192.168.1.201
       UNRAID_API_KEY: ${UNRAID_API_KEY}
       RADARR_URL: http://radarr:7878

@@ -8,7 +8,7 @@
   "timezone": "browser",
   "editable": false,
   "graphTooltip": 1,
-  "refresh": "5s",
+  "refresh": "1s",
   "schemaVersion": 41,
   "version": 1,
   "time": {
@@ -17,6 +17,8 @@
   },
   "timepicker": {
     "refresh_intervals": [
+      "1s",
+      "2s",
       "5s",
       "10s",
       "30s",
@@ -492,7 +494,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * (1 - avg by (host) (rate(node_cpu_seconds_total{mode=\"idle\"}[2m])))",
+          "expr": "100 * (1 - avg by (host) (rate(node_cpu_seconds_total{mode=\"idle\"}[10s])))",
           "legendFormat": "",
           "refId": "B",
           "instant": true,
@@ -1215,7 +1217,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "topk(5, sum by (name) (rate(container_cpu_usage_seconds_total{host=\"the-ark\", name!=\"\"}[2m])) * 100)",
+          "expr": "topk(5, sum by (name) (rate(container_cpu_usage_seconds_total{host=\"the-ark\", name!=\"\"}[10s])) * 100)",
           "legendFormat": "{{name}}",
           "refId": "A",
           "instant": true,
