@@ -148,6 +148,7 @@ servers = panel(
         by_name("RAM", unit="percent", decimals=0, max=100, min=0,
                 thresholds=steps(GREEN, 80, YELLOW, 92, RED), **{"custom.cellOptions": pct_gauge}),
         by_name("Disk", unit="percent", decimals=0, max=100, min=0,
+                mappings=[{"type": "special", "options": {"match": "null", "result": {"text": "-", "color": GREY}}}],
                 thresholds=steps(GREEN, 80, YELLOW, 90, RED), **{"custom.cellOptions": pct_gauge}),
         by_name("Temp", unit="celsius", decimals=0, thresholds=steps(GREEN, 70, YELLOW, 85, RED),
                 **{"custom.cellOptions": {"type": "color-text"}, "custom.width": 80}),
