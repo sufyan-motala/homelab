@@ -230,7 +230,7 @@ panels += [
         "{{name}}")], text_mode="value_and_name", thresholds=steps(BLUE), decimals=0),
     stat("Busiest client", (6, y, 6, 3), [target(
         "topk(1, sum by (name) (unpoller_client_receive_rate_bytes + unpoller_client_transmit_rate_bytes))",
-        "{{name}}")], unit="Bps", text_mode="value_and_name", thresholds=steps(BLUE), graph=True),
+        "{{name}}", instant=True)], unit="Bps", text_mode="value_and_name", thresholds=steps(BLUE)),
     stat("Wi-Fi quality", (12, y, 6, 3), [target(f"100 * avg({SAT})")],
          unit="percent", decimals=0, thresholds=steps(RED, 80, YELLOW, 90, GREEN), graph=True),
     # RSSI here is dB above the noise floor; below ~20 dB is a flaky link.
