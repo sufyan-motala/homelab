@@ -234,6 +234,7 @@ services:
       HONCHO_URL: http://honcho-api:8000
       CLOUDFLARED_METRICS_URL: http://cloudflared:20241
       KOMODO_URL: http://192.168.1.201:9120
+      LABSKY_KOMODO_HOSTS: Local=the-ark
       KOMODO_API_KEY: ${KOMODO_API_KEY}
       KOMODO_API_SECRET: ${KOMODO_API_SECRET}
       LABSKY_GITHUB_REPOS: sufyan-motala/labsky,sufyan-motala/homelab
