@@ -253,9 +253,9 @@ panels += [
          thresholds=steps(RED, 1, BLUE), decimals=0, graph=True),
     stat("DNS queries (24h)", (12, y, 6, 3), [target('sum(increase(technitium_queries_total[24h]))')],
          thresholds=steps(BLUE), decimals=0, graph=True),
-    # apt upgrades pending on the Debian hosts (oracle, argus); Unraid updates itself separately.
-    stat("Updates pending", (18, y, 6, 3), [target('sum(apt_upgrades_pending)')],
-         thresholds=steps(GREEN, 1, YELLOW, 20, RED), decimals=0),
+    # Current Plex streams (plex-exporter, from Tautulli).
+    stat("Plex streams", (18, y, 6, 3), [target('plex_streams')],
+         thresholds=steps(BLUE), decimals=0, graph=True),
 ]
 y += 3
 

@@ -1932,7 +1932,7 @@
     {
       "id": 19,
       "type": "stat",
-      "title": "Updates pending",
+      "title": "Plex streams",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1949,7 +1949,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(apt_upgrades_pending)",
+          "expr": "plex_streams",
           "legendFormat": "",
           "refId": "A",
           "instant": false,
@@ -1966,16 +1966,8 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "blue",
                 "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 20
               }
             ]
           },
@@ -1992,7 +1984,7 @@
           "values": false
         },
         "colorMode": "value",
-        "graphMode": "none",
+        "graphMode": "area",
         "textMode": "auto",
         "justifyMode": "center",
         "orientation": "auto",

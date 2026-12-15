@@ -192,6 +192,20 @@ services:
               count: all
               capabilities: [gpu]
 
+  plex-exporter: # current Plex streams (from Tautulli get_activity) -> Prometheus; script in monitoring/plex_exporter.py
+    image: python:3.13-alpine
+    container_name: plex-exporter
+    restart: always
+    networks:
+      - homelab_net
+    command: [python, -u, /app/plex_exporter.py]
+    environment:
+      TAUTULLI_URL: http://tautulli:8181
+      TAUTULLI_API_KEY: ${TAUTULLI_API_KEY}
+    volumes:
+      - ./monitoring/plex_exporter.py:/app/plex_exporter.py:ro
+    mem_limit: 64m
+
   # --- labsky: the lab as a living 3D galaxy for argus's screen (github.com/sufyan-motala/labsky). LAN only, read-only. ---
   # Reads Prometheus/Scrutiny/Tautulli/SABnzbd/Unraid/*arr/Seerr/Ollama/Honcho/cloudflared and Docker (through the proxy below). Hermes posts its activity to
   # POST /api/events with LABSKY_EVENT_TOKEN (plugin labsky-feed), shown as the "jarvis" body orbiting the hermes container.

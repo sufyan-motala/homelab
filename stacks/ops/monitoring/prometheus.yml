@@ -25,6 +25,12 @@ scrape_configs:
         regex: node_(systemd_.*|scrape_collector_.*|cpu_guest_seconds_total|cpu_scaling_governor|network_(carrier_.*|iface_.*|receive_(fifo|drop|compressed|errs|nohandler|frame|multicast)_total|transmit_(fifo|drop|compressed|errs|carrier|colls)_total|address_assign_type|device_id|flags|mtu_bytes|net_dev_group|protocol_type|info))
         action: drop
 
+  - job_name: plex
+    scrape_interval: 5s
+    scrape_timeout: 4s
+    static_configs:
+      - targets: ["plex-exporter:9199"]
+
   - job_name: node-edge
     scrape_interval: 2s
     scrape_timeout: 2s

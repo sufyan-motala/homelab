@@ -211,6 +211,7 @@ Grouped by how often they change and what a restart breaks, so routine edits nev
 | prometheus | 9090 | Metrics database for the whole lab (1 year, max 50 GB, `/mnt/user/appdata/prometheus`). Targets and probes in `ops/monitoring/prometheus.yml` |
 | grafana | 3030 → 3000 | Dashboards (anonymous read-only viewers; `admin` password in `/mnt/user/appdata/grafana/admin_password`). The Homelab dashboard is shown on argus's screen; source `infra/grafana/homelab_dashboard.py` |
 | unpoller | internal | UniFi metrics (UDM Pro, switch, APs, clients, WAN) via `UNIFI_API_KEY` |
+| plex-exporter | internal | Current Plex streams (total/direct/transcode) from Tautulli's `get_activity`, scraped by Prometheus job `plex`; script `monitoring/plex_exporter.py` (not a config_file: restart the container after editing it); feeds Grafana's "Plex streams" tile |
 | snmp-exporter | internal | UDM Pro interface counters over SNMP (SNMPv2c enabled on the UDM, community `homelab`, LAN only): live WAN throughput, plus cpu/ram/load/temperature of the UDM, switch and APs (job `snmp-devices`, `name` label = UniFi device name), for Grafana and labsky; the UniFi controller (unpoller) refreshes WAN rate only every ~20 s |
 | blackbox | internal | Ping, DNS (a real query through oracle) and HTTP up/down probes |
 | node-exporter | 9100 (host network) | the-ark host metrics |
