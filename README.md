@@ -108,6 +108,7 @@ Komodo `config_files` (set in each Stack's config in Komodo, not in this repo):
 | mediacms | `local_settings.py` | mediacms |
 | ai-services | `searxng/settings.yml` | searxng |
 | ai-services | `usage/app.py` | usage |
+| ai-services | `hermes-backup/backup.sh` | hermes-backup |
 
 A file mounted into a container must be added to this list, or changes to it won't deploy. Manual deploy: **Deploy** in the Komodo UI, or the `DeployStack` API call. Komodo updates its checkout (`/etc/komodo/stacks/<stack>`) with `git checkout -f main && git pull --rebase`.
 
@@ -260,6 +261,7 @@ Internal-only on the `homelab` network, except the `usage` dashboard (LAN port 9
 | honcho-redis | — | Honcho cache, data in `/mnt/user/appdata/honcho/redis` |
 | searxng | — (internal `:8080`) | [SearXNG](https://github.com/searxng/searxng) metasearch, JSON API at `http://searxng:8080/search?q=...&format=json`. Settings in `stacks/ai-services/searxng/settings.yml` (a Komodo `config_file`), secret from `SEARXNG_SECRET`. Hermes uses it as its `web_search` backend via `SEARXNG_URL` (compose env, `ai` stack) + `web.search_backend searxng` |
 | usage | 9122 → 8080 | Hermes usage dashboard (`stacks/ai-services/usage/app.py`, stdlib Python on `python:3-alpine`): Claude subscription limits (Anthropic OAuth usage endpoint, using Hermes's `.credentials.json` mounted read-only) , Claude API-equivalent cost (Claude account usage only, no OpenRouter; estimated from Hermes `state.db` by the `usage-export` cron into `/mnt/user/appdata/hermes/usage-export`, mounted read-only) and OpenRouter credits (`/credits`, falling back to `/key`). All amounts shown in CAD (USD→CAD via frankfurter.app, cached 12h). LAN only, no auth, cached 60s |
+| hermes-backup | — | Daily 01:50 backup to the Unraid `backups` share (see [Backups](#backups)). `stacks/ai-services/hermes-backup/backup.sh` on the `pgvector/pgvector:pg15` image (same major as honcho-db); `PGPASSWORD` comes from `HONCHO_DB_PASSWORD` in the stack env. Never restarts Hermes |
 | crawl4ai | — (internal `:11235`) | [Crawl4AI](https://github.com/unclecode/crawl4ai) headless-Chromium crawler, 2 GB limit, `shm_size 1g`. `POST http://crawl4ai:11235/md` returns LLM-ready markdown for JS-heavy or bot-walled pages that SearXNG/`web_extract` cannot read. Every call needs `Authorization: Bearer $CRAWL4AI_API_TOKEN` (without a token the server binds loopback and resets connections) |
 | miniflux | 9125 → 8080 | [Miniflux](https://miniflux.app) RSS/Atom reader; Hermes's feed backend for the `watchers` skill (API `http://miniflux:8080/v1/`). LAN only |
 | miniflux-db | — | Postgres 15 for Miniflux, data in `/mnt/user/appdata/miniflux/postgres` |
@@ -292,6 +294,21 @@ Apps built from my own repos, each published as an image by that repo's CI. Kept
 | komodo-core | 9120 |
 | komodo-periphery | 8120 (internal) |
 | komodo-mongo | 27017 (internal) |
+
+## Backups
+
+Unraid share `backups` (created 2026-12-15): array-backed (`shareUseCache=yes`, pool `cache`; the mover moves it to the array), exported **private** over SMB with no users granted (so no guest/public access; grant a user in the Unraid UI to browse it), NFS off. The `hermes` folder is mode 700. Backups contain secrets (`.env`): never make the share public.
+
+| What | When | Where |
+| --- | --- | --- |
+| `hermes-backup` service (`ai-services`): `pg_dumpall` of honcho-db (`honcho-db.sql.gz`, `gzip -t` checked) + tarball of `/mnt/user/appdata/hermes` (`hermes-data.tgz`, excluding `cache/ logs/ work/ .cache/ npm-global/ venvs/ installs/ lsp/ runtime/ environments/` and per-profile caches; includes `vault/Private`, `.env`, `honcho.json`, `memories/`, `state.db`, `cron/`, `skills/`, `profiles/`) + `SHA256SUMS` | daily 01:50, 14 days kept | `/mnt/user/backups/hermes/<YYYY-MM-DD>/` |
+| Status for the watchdog | every run | `/mnt/user/appdata/hermes/metrics/backup-hermes.json` (`ok`, `epoch`); `homelab-watch.py` alerts if older than 36 h or `ok` is false |
+
+Run now: `touch /mnt/user/appdata/hermes/metrics/backup-now` (picked up within 20 s). Not covered: mediacms-db (its password lives in the `mediacms` stack), Plex/*arr appdata, Komodo, `/boot/config`, off-site copy (see the staged restic proposal).
+
+Restore (on the-ark, as root; stop Hermes first for a full restore):
+- Files: `tar -xzf /mnt/user/backups/hermes/<date>/hermes-data.tgz -C /tmp/restore ./path/to/file`, then copy into `/mnt/user/appdata/hermes/`.
+- honcho-db: `zcat /mnt/user/backups/hermes/<date>/honcho-db.sql.gz | docker exec -i honcho-db psql -U honcho -d postgres` (the dump uses `--clean`, so it drops and recreates objects; stop `honcho-api` and `honcho-deriver` first).
 
 ## Public exposure
 
@@ -335,7 +352,8 @@ stacks/                  # one dir per Komodo stack, each with compose.yaml
 ├── ai/                  # hermes (Hermes Agent)
 └── ai-services/         # honcho, ollama, searxng, usage, crawl4ai, miniflux, langfuse, changedetection
     ├── searxng/settings.yml
-    └── usage/app.py     # usage dashboard, mounted into the usage container
+    ├── usage/app.py     # usage dashboard, mounted into the usage container
+    └── hermes-backup/backup.sh  # daily Hermes + honcho-db backup, mounted into hermes-backup
 infra/                   # bare-metal hosts, built with Ansible (see infra/README.md)
 ├── ansible/             # oracle (DNS, NUT) and argus (rack screen) playbooks + roles
 ├── technitium/          # configure.sh: applies DNS settings to oracle's Technitium via API (run by Ansible)

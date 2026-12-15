@@ -507,3 +507,26 @@ services:
       resources:
         limits:
           memory: 1G
+
+  # Daily backup of Hermes data + honcho-db to the Unraid `backups` share (array-backed, private). Runs 01:50, keeps 14 days.
+  # Own service so Hermes is never restarted by it. Writes /status/backup-hermes.json for homelab-watch (alert if > 36h old).
+  # Manual run: touch /opt/data/metrics/backup-now (inside Hermes). Restore: see README "Backups".
+  hermes-backup:
+    image: pgvector/pgvector:pg15 # same image as honcho-db (pg_dumpall major must match the server)
+    container_name: hermes-backup
+    restart: unless-stopped
+    entrypoint: ["/bin/bash", "/backup/backup.sh"]
+    networks:
+      - homelab_net
+    environment:
+      TZ: America/Toronto
+      PGPASSWORD: ${HONCHO_DB_PASSWORD}
+    volumes:
+      - ./hermes-backup/backup.sh:/backup/backup.sh:ro
+      - /mnt/user/appdata/hermes:/src:ro
+      - /mnt/user/appdata/hermes/metrics:/status
+      - /mnt/user/backups:/backups
+    deploy:
+      resources:
+        limits:
+          memory: 512M
