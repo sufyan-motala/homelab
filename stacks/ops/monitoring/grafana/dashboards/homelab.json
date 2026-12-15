@@ -1869,7 +1869,7 @@
     {
       "id": 18,
       "type": "stat",
-      "title": "DNS blocked (24h)",
+      "title": "DNS queries (24h)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1886,7 +1886,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(technitium_blocked_total[24h]))",
+          "expr": "sum(increase(technitium_queries_total[24h]))",
           "legendFormat": "",
           "refId": "A",
           "instant": false,
