@@ -170,6 +170,26 @@
         server: unraid
         container: searxng
 
+    - Miniflux:
+        icon: miniflux.png
+        description: Hermes RSS feeds
+        href: http://192.168.1.201:9125
+        server: unraid
+        container: miniflux
+
+    - Langfuse:
+        icon: langfuse.png
+        description: Hermes LLM tracing
+        href: http://192.168.1.201:9126
+        server: unraid
+        container: langfuse-web
+
+    - Crawl4AI:
+        icon: mdi-spider-web
+        description: Hermes web crawler
+        server: unraid
+        container: crawl4ai
+
     - Krusader:
         icon: krusader.png
         href: http://192.168.1.201:6080/vnc.html

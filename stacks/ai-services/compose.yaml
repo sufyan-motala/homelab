@@ -218,3 +218,252 @@ services:
       resources:
         limits:
           memory: 128M
+
+  # Crawl4AI: headless-Chromium crawler for pages SearXNG/web_extract cannot read (JS, bot walls) and for LLM-ready
+  # markdown. Internal only. Since 0.9 the server binds loopback inside the container unless CRAWL4AI_API_TOKEN is
+  # set, so every call needs `Authorization: Bearer $CRAWL4AI_API_TOKEN`. Example: POST http://crawl4ai:11235/md
+  crawl4ai:
+    image: unclecode/crawl4ai:latest
+    container_name: crawl4ai
+    restart: unless-stopped
+    shm_size: 1g
+    networks:
+      - homelab_net
+    environment:
+      TZ: America/Toronto
+      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11235/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+  # Miniflux: RSS/Atom reader with a clean API; the backend for Hermes's feed watchers. Web UI on LAN port 9125.
+  miniflux:
+    image: miniflux/miniflux:latest
+    container_name: miniflux
+    restart: unless-stopped
+    networks:
+      - homelab_net
+    ports:
+      - "9125:8080"
+    environment:
+      TZ: America/Toronto
+      DATABASE_URL: postgres://miniflux:${MINIFLUX_DB_PASSWORD}@miniflux-db:5432/miniflux?sslmode=disable
+      RUN_MIGRATIONS: "1"
+      CREATE_ADMIN: "1"
+      ADMIN_USERNAME: ${MINIFLUX_ADMIN_USERNAME}
+      ADMIN_PASSWORD: ${MINIFLUX_ADMIN_PASSWORD}
+      BASE_URL: http://192.168.1.201:9125
+      POLLING_FREQUENCY: "30"
+    depends_on:
+      miniflux-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/usr/bin/miniflux", "-healthcheck", "auto"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  miniflux-db:
+    image: postgres:15-alpine # major-version tag: upgrades need a manual dump/restore
+    container_name: miniflux-db
+    restart: unless-stopped
+    networks:
+      - homelab_net
+    environment:
+      TZ: America/Toronto
+      POSTGRES_DB: miniflux
+      POSTGRES_USER: miniflux
+      POSTGRES_PASSWORD: ${MINIFLUX_DB_PASSWORD}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - /mnt/user/appdata/miniflux/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U miniflux -d miniflux"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  # Langfuse v4 (self-hosted LLM tracing): web + worker, backed by Postgres, ClickHouse, Redis and MinIO (blob store).
+  # Web UI on LAN port 9126. Hermes ships traces with its `langfuse` plugin (HERMES_LANGFUSE_* in /opt/data/.env,
+  # base URL http://langfuse-web:3000). Org, project, keys and the admin user are seeded from LANGFUSE_INIT_*.
+  # The upstream ai-gateway service is omitted (not needed for tracing).
+  langfuse-web:
+    image: langfuse/langfuse:4
+    container_name: langfuse-web
+    restart: unless-stopped
+    networks:
+      - homelab_net
+    ports:
+      - "9126:3000"
+    environment: &langfuse-env
+      TZ: America/Toronto
+      NEXTAUTH_URL: http://192.168.1.201:9126
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET}
+      DATABASE_URL: postgresql://langfuse:${LANGFUSE_DB_PASSWORD}@langfuse-db:5432/langfuse
+      SALT: ${LANGFUSE_SALT}
+      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY}
+      TELEMETRY_ENABLED: "false"
+      CLICKHOUSE_MIGRATION_URL: clickhouse://langfuse-clickhouse:9000
+      CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+      CLICKHOUSE_USER: langfuse
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      REDIS_HOST: langfuse-redis
+      REDIS_PORT: "6379"
+      REDIS_AUTH: ${LANGFUSE_REDIS_AUTH}
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_PASSWORD}
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+      LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_MEDIA_UPLOAD_REGION: auto
+      LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: langfuse
+      LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_PASSWORD}
+      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+      LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+      LANGFUSE_INIT_ORG_ID: homelab
+      LANGFUSE_INIT_ORG_NAME: Homelab
+      LANGFUSE_INIT_PROJECT_ID: hermes
+      LANGFUSE_INIT_PROJECT_NAME: Hermes
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
+      LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_ADMIN_EMAIL}
+      LANGFUSE_INIT_USER_NAME: Admin
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_ADMIN_PASSWORD}
+    depends_on: &langfuse-depends-on
+      langfuse-db:
+        condition: service_healthy
+      langfuse-clickhouse:
+        condition: service_healthy
+      langfuse-redis:
+        condition: service_healthy
+      langfuse-minio:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
+
+  langfuse-worker:
+    image: langfuse/langfuse-worker:4
+    container_name: langfuse-worker
+    restart: unless-stopped
+    networks:
+      - homelab_net
+    environment: *langfuse-env
+    depends_on: *langfuse-depends-on
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  langfuse-db:
+    image: postgres:17-alpine # major-version tag: upgrades need a manual dump/restore
+    container_name: langfuse-db
+    restart: unless-stopped
+    networks:
+      - homelab_net
+    environment:
+      TZ: America/Toronto
+      POSTGRES_DB: langfuse
+      POSTGRES_USER: langfuse
+      POSTGRES_PASSWORD: ${LANGFUSE_DB_PASSWORD}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - /mnt/user/appdata/langfuse/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U langfuse -d langfuse"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  langfuse-clickhouse:
+    image: clickhouse/clickhouse-server:26.3.62.3 # pinned to the tag upstream's compose uses (analytics store, schema migrations)
+    container_name: langfuse-clickhouse
+    restart: unless-stopped
+    networks:
+      - homelab_net
+    environment:
+      TZ: America/Toronto
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: langfuse
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD}
+    volumes:
+      - /mnt/user/appdata/langfuse/clickhouse:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+  langfuse-redis:
+    image: redis:7
+    container_name: langfuse-redis
+    restart: unless-stopped
+    networks:
+      - homelab_net
+    command: ["redis-server", "--requirepass", "${LANGFUSE_REDIS_AUTH}", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - /mnt/user/appdata/langfuse/redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping 2>&1 | grep -q -e PONG -e NOAUTH"] # NOAUTH = up, password enforced
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  langfuse-minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: langfuse-minio
+    restart: unless-stopped
+    user: "0:0" # fresh bind-mount dir is root-owned; internal-only service
+    networks:
+      - homelab_net
+    entrypoint: sh
+    command: -c 'mkdir -p /data/langfuse && minio server --address ":9000" --console-address ":9001" /data'
+    environment:
+      MINIO_ROOT_USER: langfuse
+      MINIO_ROOT_PASSWORD: ${LANGFUSE_MINIO_PASSWORD}
+    volumes:
+      - /mnt/user/appdata/langfuse/minio:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          memory: 384M

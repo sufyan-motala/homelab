@@ -156,6 +156,12 @@ Real values live only in each Komodo Stack's **Environment**. Komodo writes them
 | `HERMES_WEB_PASSWORD`, `HERMES_WEB_SECRET` | ai | Chosen freely (Hermes webapp `admin` login); secret = `openssl rand -base64 32` |
 | `HONCHO_DB_PASSWORD` | ai-services | Chosen freely (`openssl rand -hex 24`). Honcho's Postgres password, applied on first start only |
 | `SEARXNG_SECRET` | ai-services | Chosen freely (`openssl rand -hex 32`). SearXNG's server secret key |
+| `CRAWL4AI_API_TOKEN` | ai-services; Hermes's own `/opt/data/.env` | Random (`openssl rand -hex 32`). Crawl4AI refuses to serve (binds loopback) without it; callers send it as a Bearer token |
+| `MINIFLUX_ADMIN_USERNAME`, `MINIFLUX_ADMIN_PASSWORD`, `MINIFLUX_DB_PASSWORD` | ai-services | Chosen freely. Miniflux admin login (created on first start only) and its Postgres password |
+| `LANGFUSE_NEXTAUTH_SECRET`, `LANGFUSE_SALT`, `LANGFUSE_ENCRYPTION_KEY` | ai-services | Random (`openssl rand -hex 32`). Langfuse session secret, hash salt and at-rest encryption key; the encryption key must never change |
+| `LANGFUSE_DB_PASSWORD`, `LANGFUSE_CLICKHOUSE_PASSWORD`, `LANGFUSE_REDIS_AUTH`, `LANGFUSE_MINIO_PASSWORD` | ai-services | Random (`openssl rand -hex 24`). Passwords for Langfuse's Postgres, ClickHouse, Redis and MinIO |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | ai-services; Hermes's own `/opt/data/.env` (as `HERMES_LANGFUSE_PUBLIC_KEY` / `_SECRET_KEY`) | `pk-lf-<uuid>` / `sk-lf-<uuid>`, seeded as the Hermes project's API keys on first start (`LANGFUSE_INIT_*`) |
+| `LANGFUSE_ADMIN_EMAIL`, `LANGFUSE_ADMIN_PASSWORD` | ai-services | Langfuse UI login, created on first start only |
 | `HOMELAB_GITHUB_TOKEN` | ai | GitHub → Settings → Developer settings → Fine-grained tokens. Repos: `homelab`, `jarvis-vault` (plus the project repos Hermes ships); permission Contents read/write. Lets Hermes push. Not named `GITHUB_TOKEN`: Hermes hides that name from its tools |
 | `GARMIN_PERSONAL_API_KEY` | ai | Garmin personal API key, used by Hermes's tools |
 
@@ -242,7 +248,7 @@ Kept to Hermes alone on purpose: redeploying `ai` restarts Hermes (and the Teleg
 
 ### `ai-services` — services Hermes uses
 
-Internal-only on the `homelab` network, except the `usage` dashboard (LAN port 9122). Redeploying this stack never restarts Hermes, but briefly interrupts its memory, voice and search.
+Internal-only on the `homelab` network, except the `usage` dashboard (LAN port 9122), Miniflux (9125) and Langfuse (9126). Redeploying this stack never restarts Hermes, but briefly interrupts its memory, voice and search.
 
 | Service | Port | Purpose |
 | --- | --- | --- |
@@ -253,6 +259,15 @@ Internal-only on the `homelab` network, except the `usage` dashboard (LAN port 9
 | honcho-redis | — | Honcho cache, data in `/mnt/user/appdata/honcho/redis` |
 | searxng | — (internal `:8080`) | [SearXNG](https://github.com/searxng/searxng) metasearch, JSON API at `http://searxng:8080/search?q=...&format=json`. Settings in `stacks/ai-services/searxng/settings.yml` (a Komodo `config_file`), secret from `SEARXNG_SECRET`. Hermes uses it as its `web_search` backend via `SEARXNG_URL` (compose env, `ai` stack) + `web.search_backend searxng` |
 | usage | 9122 → 8080 | Hermes usage dashboard (`stacks/ai-services/usage/app.py`, stdlib Python on `python:3-alpine`): Claude subscription limits (Anthropic OAuth usage endpoint, using Hermes's `.credentials.json` mounted read-only) , Claude API-equivalent cost (Claude account usage only, no OpenRouter; estimated from Hermes `state.db` by the `usage-export` cron into `/mnt/user/appdata/hermes/usage-export`, mounted read-only) and OpenRouter credits (`/credits`, falling back to `/key`). All amounts shown in CAD (USD→CAD via frankfurter.app, cached 12h). LAN only, no auth, cached 60s |
+| crawl4ai | — (internal `:11235`) | [Crawl4AI](https://github.com/unclecode/crawl4ai) headless-Chromium crawler, 2 GB limit, `shm_size 1g`. `POST http://crawl4ai:11235/md` returns LLM-ready markdown for JS-heavy or bot-walled pages that SearXNG/`web_extract` cannot read. Every call needs `Authorization: Bearer $CRAWL4AI_API_TOKEN` (without a token the server binds loopback and resets connections) |
+| miniflux | 9125 → 8080 | [Miniflux](https://miniflux.app) RSS/Atom reader; Hermes's feed backend for the `watchers` skill (API `http://miniflux:8080/v1/`). LAN only |
+| miniflux-db | — | Postgres 15 for Miniflux, data in `/mnt/user/appdata/miniflux/postgres` |
+| langfuse-web | 9126 → 3000 | [Langfuse](https://langfuse.com) v4 LLM tracing UI + API. Org/project/keys/admin seeded by `LANGFUSE_INIT_*` on first start. Hermes's `langfuse` plugin ships one trace per turn here (`HERMES_LANGFUSE_BASE_URL=http://langfuse-web:3000`, keys in Hermes's `/opt/data/.env`). LAN only |
+| langfuse-worker | — | Langfuse background ingestion/eval worker |
+| langfuse-db | — | Postgres 17 for Langfuse, data in `/mnt/user/appdata/langfuse/postgres` |
+| langfuse-clickhouse | — | ClickHouse (pinned to upstream's tag) trace/analytics store, data in `/mnt/user/appdata/langfuse/clickhouse` |
+| langfuse-redis | — | Redis 7 queue/cache (password-protected), data in `/mnt/user/appdata/langfuse/redis` |
+| langfuse-minio | — | MinIO blob store for event/media payloads, data in `/mnt/user/appdata/langfuse/minio` (runs as root: fresh bind dir is root-owned; internal only). Upstream's `ai-gateway` service is omitted |
 
 - Honcho has no host ports and auth is off. It is reachable only from the `homelab` network (`http://honcho-api:8000`). Its LLM (`anthropic/claude-haiku-5.5`) and embedding (`openai/text-embedding-3-small`) calls use `OPENROUTER_API_KEY`. Hermes points at it via `/mnt/user/appdata/hermes/honcho.json` (`baseUrl`). `pg15` is pinned: a major upgrade needs a dump/restore.
 - Voice (disabled 2026-12-13, services commented out in `compose.yaml`): `kokoro` and `speaches` have no host ports. Hermes reaches STT through `STT_OPENAI_BASE_URL`/`STT_OPENAI_MODEL` (compose env, `ai` stack) and TTS through `tts.openai.base_url http://kokoro:8880/v1` + `tts.openai.voice bm_george` (set with `hermes config set`; `tts.provider openai`, `stt.provider openai`). `VOICE_TOOLS_OPENAI_KEY` is a placeholder, not a secret.
@@ -315,7 +330,7 @@ stacks/                  # one dir per Komodo stack, each with compose.yaml
 │   └── local_settings.py
 ├── apps/                # transactions (my own projects)
 ├── ai/                  # hermes (Hermes Agent)
-└── ai-services/         # honcho, ollama, searxng, usage
+└── ai-services/         # honcho, ollama, searxng, usage, crawl4ai, miniflux, langfuse
     ├── searxng/settings.yml
     └── usage/app.py     # usage dashboard, mounted into the usage container
 infra/                   # bare-metal hosts, built with Ansible (see infra/README.md)
