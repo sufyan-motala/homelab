@@ -467,3 +467,43 @@ services:
       resources:
         limits:
           memory: 384M
+
+  # changedetection.io: watches pages that have no RSS feed (job boards, prices, stock, docs) and records diffs.
+  # Hermes polls its API (changedetection-digest cron); no notification URLs are configured on purpose (the Telegram
+  # token lives only in the gateway). Web UI on LAN port 9127. JS-heavy pages render via the sockpuppetbrowser sidecar.
+  changedetection:
+    image: dgtlmoon/changedetection.io:latest
+    container_name: changedetection
+    restart: unless-stopped
+    networks:
+      - homelab_net
+    ports:
+      - "9127:5000"
+    environment:
+      TZ: America/Toronto
+      BASE_URL: http://192.168.1.201:9127
+      PLAYWRIGHT_DRIVER_URL: ws://changedetection-browser:3000
+    volumes:
+      - /mnt/user/appdata/changedetection:/datastore
+    depends_on:
+      - changedetection-browser
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  changedetection-browser:
+    image: dgtlmoon/sockpuppetbrowser:latest
+    container_name: changedetection-browser
+    restart: unless-stopped
+    networks:
+      - homelab_net
+    shm_size: 512m
+    environment:
+      SCREEN_WIDTH: "1920"
+      SCREEN_HEIGHT: "1024"
+      MAX_CONCURRENT_CHROME_PROCESSES: "4"
+    deploy:
+      resources:
+        limits:
+          memory: 1G

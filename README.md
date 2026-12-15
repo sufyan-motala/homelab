@@ -248,7 +248,7 @@ Kept to Hermes alone on purpose: redeploying `ai` restarts Hermes (and the Teleg
 
 ### `ai-services` — services Hermes uses
 
-Internal-only on the `homelab` network, except the `usage` dashboard (LAN port 9122), Miniflux (9125) and Langfuse (9126). Redeploying this stack never restarts Hermes, but briefly interrupts its memory, voice and search.
+Internal-only on the `homelab` network, except the `usage` dashboard (LAN port 9122), Miniflux (9125), Langfuse (9126) and changedetection.io (9127). Redeploying this stack never restarts Hermes, but briefly interrupts its memory, voice and search.
 
 | Service | Port | Purpose |
 | --- | --- | --- |
@@ -268,6 +268,8 @@ Internal-only on the `homelab` network, except the `usage` dashboard (LAN port 9
 | langfuse-clickhouse | — | ClickHouse (pinned to upstream's tag) trace/analytics store, data in `/mnt/user/appdata/langfuse/clickhouse` |
 | langfuse-redis | — | Redis 7 queue/cache (password-protected), data in `/mnt/user/appdata/langfuse/redis` |
 | langfuse-minio | — | MinIO blob store for event/media payloads, data in `/mnt/user/appdata/langfuse/minio` (runs as root: fresh bind dir is root-owned; internal only). Upstream's `ai-gateway` service is omitted |
+| changedetection | 9127 → 5000 | [changedetection.io](https://changedetection.io) page-change watcher for sources without RSS (job boards, prices, stock). Data in `/mnt/user/appdata/changedetection`. Hermes reads it through its API (`x-api-key`, `changedetection-digest` cron); no notification URLs configured. LAN only, no password set |
+| changedetection-browser | — | `sockpuppetbrowser` headless Chrome the watcher uses for JS-rendered pages (`PLAYWRIGHT_DRIVER_URL`), 1 GB limit |
 
 - Honcho has no host ports and auth is off. It is reachable only from the `homelab` network (`http://honcho-api:8000`). Its LLM (`anthropic/claude-haiku-5.5`) and embedding (`openai/text-embedding-3-small`) calls use `OPENROUTER_API_KEY`. Hermes points at it via `/mnt/user/appdata/hermes/honcho.json` (`baseUrl`). `pg15` is pinned: a major upgrade needs a dump/restore.
 - Voice (disabled 2026-12-13, services commented out in `compose.yaml`): `kokoro` and `speaches` have no host ports. Hermes reaches STT through `STT_OPENAI_BASE_URL`/`STT_OPENAI_MODEL` (compose env, `ai` stack) and TTS through `tts.openai.base_url http://kokoro:8880/v1` + `tts.openai.voice bm_george` (set with `hermes config set`; `tts.provider openai`, `stt.provider openai`). `VOICE_TOOLS_OPENAI_KEY` is a placeholder, not a secret.
@@ -330,7 +332,7 @@ stacks/                  # one dir per Komodo stack, each with compose.yaml
 │   └── local_settings.py
 ├── apps/                # transactions (my own projects)
 ├── ai/                  # hermes (Hermes Agent)
-└── ai-services/         # honcho, ollama, searxng, usage, crawl4ai, miniflux, langfuse
+└── ai-services/         # honcho, ollama, searxng, usage, crawl4ai, miniflux, langfuse, changedetection
     ├── searxng/settings.yml
     └── usage/app.py     # usage dashboard, mounted into the usage container
 infra/                   # bare-metal hosts, built with Ansible (see infra/README.md)

@@ -184,6 +184,13 @@
         server: unraid
         container: langfuse-web
 
+    - changedetection:
+        icon: changedetection-io.png
+        description: Hermes page watcher
+        href: http://192.168.1.201:9127
+        server: unraid
+        container: changedetection
+
     - Crawl4AI:
         icon: mdi-spider-web
         description: Hermes web crawler
