@@ -26,7 +26,8 @@ run_backup() {
   [ "${PIPESTATUS[0]}" -eq 0 ] || { fail "pg_dumpall honcho-db failed: $(tr '\n' ' ' < "$TMP/pg.err" | cut -c1-150)"; return 1; }
   rm -f "$TMP/pg.err"
   gzip -t "$TMP/honcho-db.sql.gz" || { fail "gzip -t honcho-db.sql.gz"; return 1; }
-  zcat "$TMP/honcho-db.sql.gz" | head -5 | grep -q "PostgreSQL database cluster dump" || { fail "dump header missing"; return 1; }
+  local hdr; hdr=$(zcat "$TMP/honcho-db.sql.gz" 2>/dev/null | sed -n '1,5p')   # no early-exit pipe: pipefail + SIGPIPE
+  case "$hdr" in *"PostgreSQL database cluster dump"*) ;; *) fail "dump header missing"; return 1;; esac
   echo "honcho-db: $(stat -c %s "$TMP/honcho-db.sql.gz") bytes, gzip -t OK"
 
   # (b) Hermes data dir: everything except caches/logs/work/regenerable bulk
