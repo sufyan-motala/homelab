@@ -2,7 +2,8 @@
 import json, os, time, threading, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-CREDS = os.environ.get("CLAUDE_CREDENTIALS", "/claude/.credentials.json")
+# One entry per Claude login, "label=dir,label=dir"; each dir is a read-only mount of a Claude config directory.
+ACCOUNTS = [a.split("=", 1) for a in os.environ.get("CLAUDE_ACCOUNTS", "sub1=/claude").split(",") if "=" in a]
 OR_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 COST = os.environ.get("COST_FILE", "/export/cost.json")
 TTL = 60
@@ -17,11 +18,11 @@ def get(url, headers):
         return json.load(r)
 
 
-def claude():
+def claude(path):
     try:
-        oauth = json.load(open(CREDS))["claudeAiOauth"]
+        oauth = json.load(open(path + "/.credentials.json"))["claudeAiOauth"]
         if oauth["expiresAt"] / 1000 < time.time():
-            return {"error": "OAuth token expired; it refreshes the next time Hermes uses Claude."}
+            return {"error": "OAuth token expired; it refreshes the next time Hermes uses this login."}
         d = get("https://api.anthropic.com/api/oauth/usage", {
             "Authorization": "Bearer " + oauth["accessToken"],
             "anthropic-beta": "oauth-2025-04-20", "User-Agent": "claude-code/2.0.0"})
@@ -37,6 +38,10 @@ def claude():
         return {"plan": oauth.get("subscriptionType"), "limits": limits}
     except Exception as e:
         return {"error": f"{type(e).__name__}: {e}"}
+
+
+def claude_all():
+    return [{"name": n, **claude(p)} for n, p in ACCOUNTS]
 
 
 def openrouter():
@@ -82,7 +87,7 @@ def fx():
 def snapshot():
     with _lock:
         if time.time() - _cache["t"] > TTL or not _cache["data"]:
-            _cache["data"] = {"claude": claude(), "openrouter": openrouter(), "cost": cost(), "fx": fx(), "fetched": time.time()}
+            _cache["data"] = {"claudes": claude_all(), "openrouter": openrouter(), "cost": cost(), "fx": fx(), "fetched": time.time()}
             _cache["t"] = time.time()
         return _cache["data"]
 
@@ -108,10 +113,10 @@ const rel=iso=>{if(!iso)return'';let s=(new Date(iso)-Date.now())/1000;if(s<=0)r
 let d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return'resets in '+(d?d+'d ':'')+(h?h+'h ':'')+(!d?m+'m':'')};
 const bar=p=>`<div class=bar><div class="fill ${p>=90?'crit':p>=75?'warn':''}" style="width:${Math.min(100,p)}%"></div></div>`;
 function row(l,r,p,sub){return`<div class=row><div class=top><span>${l}</span><span class=m>${r}</span></div>${bar(p)}${sub?`<div class=m style="margin-top:6px">${sub}</div>`:''}</div>`}
-async function load(){const d=await (await fetch('api/usage')).json();FX=d.fx.rate;const c=d.claude,o=d.openrouter,k2=d.cost;let h='';
-h+=`<section class=card><h2>Claude<span class=badge>${c.plan||'—'}</span></h2><p class=desc>Subscription usage limits</p>`;
-h+=c.error?`<div class=err>${c.error}</div>`:c.limits.map(l=>row(l.label,Math.round(l.percent)+'% used',l.percent,rel(l.resets_at))).join('');h+='</section>';
-h+=`<section class=card><h2>Claude API-equivalent cost</h2><p class=desc>Claude account usage priced at list API rates (estimate, excludes OpenRouter)</p>`;
+async function load(){const d=await (await fetch('api/usage')).json();FX=d.fx.rate;const o=d.openrouter,k2=d.cost;let h='';
+for(const c of d.claudes){h+=`<section class=card><h2>Claude · ${c.name}<span class=badge>${c.plan||'—'}</span></h2><p class=desc>Subscription usage limits</p>`;
+h+=c.error?`<div class=err>${c.error}</div>`:c.limits.map(l=>row(l.label,Math.round(l.percent)+'% used',l.percent,rel(l.resets_at))).join('');h+='</section>'}
+h+=`<section class=card><h2>Claude API-equivalent cost</h2><p class=desc>All Claude logins combined, priced at list API rates (estimate, excludes OpenRouter)</p>`;
 if(!k2||k2.error)h+=`<div class=err>${k2?k2.error:'no data'}</div>`;else{const s=k2.routes.subscription,w=s?s.windows:{};
 h+=`<div class=big>${usd(w.week)}</div><div class=m style="margin-bottom:12px">last 7 days · what your Claude subscription usage would cost on the API</div>`+
 `<div class=m>Today ${usd(w.today)} · 30 days ${usd(w.month)} · All time ${usd(w.all)}</div>`;

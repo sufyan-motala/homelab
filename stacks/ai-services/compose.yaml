@@ -208,10 +208,12 @@ services:
     environment:
       TZ: America/Toronto
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      CLAUDE_ACCOUNTS: sub1=/claude,sub2=/claude2 # label=dir per Claude login in Hermes's credential pool
     volumes:
       - ./usage/app.py:/app/app.py:ro
-      # Hermes's Claude OAuth credentials (read-only; Hermes refreshes the token, this app never does)
+      # Hermes's Claude OAuth credentials, one dir per pooled login (read-only; Hermes refreshes the tokens, this app never does)
       - /mnt/user/appdata/hermes/home/.claude:/claude:ro
+      - /mnt/user/appdata/hermes/home/.claude-2:/claude2:ro
       # API-equivalent cost summary written by Hermes cron (scripts/usage-export.py); only this folder is shared
       - /mnt/user/appdata/hermes/usage-export:/export:ro
     deploy:
