@@ -23,7 +23,7 @@ kiosk_disable_outputs: [eDP-1] # the board's unused eDP header reports "connecte
 grafana_url: http://192.168.1.201:3030 # Grafana in the ops stack on the-ark
 # Left half: Grafana (kiosk + _dash.hide* = no top bar or time picker). Right half: any web page.
 kiosk_left_url: "{{ grafana_url }}/d/homelab/homelab?kiosk&_dash.hideTimePicker&_dash.hideVariables&_dash.hideLinks&refresh=5s" # 5s: Grafana's redraws compete with labsky for the panel. Measured with labsky's own ?debug overlay on argus (hitch = frame >25 ms): 2s ~11% hitches / 50-53 fps, 3s 13%, 5s 5% / 51-52 fps, 10s 2.7% / 55-58 fps. 1s is worse still
-kiosk_right_url: "http://192.168.1.201:9123/?q=1&debug=fps&fps=30" # q=1: render tier pinned to 1 (auto probes tier 2 and stutters; set per screen here, not LABSKY_QUALITY_TIER in compose, which would pin every browser). debug=fps: header fps chip with a frame-time sparkline (debug=verbose adds a detail panel, remove the param to hide it). labsky galaxy dashboard (ops stack); usage page is http://192.168.1.201:9122/
+kiosk_right_url: "http://192.168.1.201:9123/?q=1&debug=fps" # q=1: render tier pinned to 1 (auto probes tier 2 and stutters; set per screen here, not LABSKY_QUALITY_TIER in compose, which would pin every browser). debug=fps: header fps chip with a frame-time sparkline (debug=verbose adds a detail panel, remove the param to hide it). labsky galaxy dashboard (ops stack); usage page is http://192.168.1.201:9122/
 kiosk_split: "1fr 1fr" # CSS grid columns: left right
 kiosk_left_zoom: 1
 kiosk_right_zoom: 1 # labsky lays itself out for any pane size
