@@ -1802,7 +1802,7 @@
     {
       "id": 17,
       "type": "stat",
-      "title": "Busiest client",
+      "title": "Containers",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1819,70 +1819,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "topk(1, sum by (name) (unpoller_client_receive_rate_bytes + unpoller_client_transmit_rate_bytes)) * 8",
-          "legendFormat": "{{name}}",
-          "refId": "A",
-          "instant": true,
-          "range": false,
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "blue",
-                "value": null
-              }
-            ]
-          },
-          "unit": "bps"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "value_and_name",
-        "justifyMode": "center",
-        "orientation": "auto",
-        "wideLayout": true,
-        "showPercentChange": false
-      }
-    },
-    {
-      "id": 18,
-      "type": "stat",
-      "title": "Wi-Fi quality",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 24,
-        "w": 6,
-        "h": 3
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "100 * avg(unpoller_client_satisfaction_ratio{ap_name!=\"\"})",
+          "expr": "count(container_last_seen{host=\"the-ark\", name!=\"\"} > time() - 30)",
           "legendFormat": "",
           "refId": "A",
           "instant": false,
@@ -1903,16 +1840,74 @@
                 "value": null
               },
               {
-                "color": "yellow",
-                "value": 80
-              },
-              {
-                "color": "green",
-                "value": 90
+                "color": "blue",
+                "value": 1
               }
             ]
           },
-          "unit": "percent",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 18,
+      "type": "stat",
+      "title": "DNS blocked (24h)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 6,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(technitium_blocked_total[24h]))",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
           "decimals": 0
         },
         "overrides": []
@@ -1937,7 +1932,7 @@
     {
       "id": 19,
       "type": "stat",
-      "title": "Weakest client signal",
+      "title": "Updates pending",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1954,7 +1949,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "min(unpoller_client_rssi_db{ap_name!=\"\"})",
+          "expr": "sum(apt_upgrades_pending)",
           "legendFormat": "",
           "refId": "A",
           "instant": false,
@@ -1971,20 +1966,19 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "red",
+                "color": "green",
                 "value": null
               },
               {
                 "color": "yellow",
-                "value": 15
+                "value": 1
               },
               {
-                "color": "green",
-                "value": 25
+                "color": "red",
+                "value": 20
               }
             ]
           },
-          "unit": "dB",
           "decimals": 0
         },
         "overrides": []

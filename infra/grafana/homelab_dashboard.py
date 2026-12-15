@@ -244,19 +244,18 @@ panels += [
 ]
 # --- Row 6: Wi-Fi health (h=3) ---
 y += 3
-SAT = 'unpoller_client_satisfaction_ratio{ap_name!=""}'
 panels += [
     stat("Wi-Fi clients per AP", (0, y, 6, 3), [target(
         'sum by (name) (unpoller_device_stations) and on (name) unpoller_device_cpu_utilization_ratio{type="uap"}',
         "{{name}}")], text_mode="value_and_name", thresholds=steps(BLUE), decimals=0),
-    stat("Busiest client", (6, y, 6, 3), [target(
-        "topk(1, sum by (name) (unpoller_client_receive_rate_bytes + unpoller_client_transmit_rate_bytes)) * 8",
-        "{{name}}", instant=True)], unit="bps", text_mode="value_and_name", thresholds=steps(BLUE)),
-    stat("Wi-Fi quality", (12, y, 6, 3), [target(f"100 * avg({SAT})")],
-         unit="percent", decimals=0, thresholds=steps(RED, 80, YELLOW, 90, GREEN), graph=True),
-    # RSSI here is dB above the noise floor; below ~20 dB is a flaky link.
-    stat("Weakest client signal", (18, y, 6, 3), [target('min(unpoller_client_rssi_db{ap_name!=""})')],
-         unit="dB", decimals=0, thresholds=steps(RED, 15, YELLOW, 25, GREEN)),
+    stat("Containers", (6, y, 6, 3), [target(
+        'count(container_last_seen{host="the-ark", name!=""} > time() - 30)')],
+         thresholds=steps(RED, 1, BLUE), decimals=0, graph=True),
+    stat("DNS blocked (24h)", (12, y, 6, 3), [target('sum(increase(technitium_blocked_total[24h]))')],
+         thresholds=steps(BLUE), decimals=0, graph=True),
+    # apt upgrades pending on the Debian hosts (oracle, argus); Unraid updates itself separately.
+    stat("Updates pending", (18, y, 6, 3), [target('sum(apt_upgrades_pending)')],
+         thresholds=steps(GREEN, 1, YELLOW, 20, RED), decimals=0),
 ]
 y += 3
 
