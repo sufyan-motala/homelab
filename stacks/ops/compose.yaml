@@ -284,8 +284,15 @@ services:
       # Edit labsky/queries.json; it is in Komodo's config_files for this stack, so a push restarts labsky only.
       LABSKY_PROMETHEUS_QUERIES_FILE: /etc/labsky/queries.json
       LABSKY_PROMETHEUS_QUERIES_INTERVAL: "5000"
+      # Hermes vault as a link-graph galaxy: note NAMES only. Only these three folders are mounted (never Private/);
+      # VAULT_EXCLUDE (default in labsky) also drops finance/health/career/travel/message titles.
+      VAULT_DIR: /vault
+      VAULT_FOLDERS: Hermes,Homelab,Knowledge
     volumes:
       - ./labsky:/etc/labsky:ro # a directory, not the single file: git rewrites the file on every pull
+      - /mnt/user/appdata/hermes/vault/Hermes:/vault/Hermes:ro
+      - /mnt/user/appdata/hermes/vault/Homelab:/vault/Homelab:ro
+      - /mnt/user/appdata/hermes/vault/Knowledge:/vault/Knowledge:ro
     deploy:
       resources:
         limits:
