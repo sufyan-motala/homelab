@@ -218,7 +218,7 @@ Grouped by how often they change and what a restart breaks, so routine edits nev
 | node-exporter | 9100 (host network) | the-ark host metrics |
 | cadvisor | internal | Per-container CPU/RAM/network |
 | nvidia-gpu-exporter | internal | RTX 3060 Ti metrics (NVML, `utility` capability only) |
-| labsky | 9123 → 8080 | [labsky](https://github.com/sufyan-motala/labsky): the lab as a live 3D galaxy (for argus's screen). Reads Prometheus, Scrutiny, Tautulli, SABnzbd and Docker (via the proxy); Hermes posts its activity to `POST /api/events` (plugin `labsky-feed`, token `LABSKY_EVENT_TOKEN`). Read-only, LAN only |
+| labsky | 9123 → 8080 | [labsky](https://github.com/sufyan-motala/labsky): the lab as a live 3D galaxy (for argus's screen). Reads Prometheus, Scrutiny, Tautulli, SABnzbd and Docker (via the proxy); Hermes posts its activity to `POST /api/events` (plugin `labsky-feed`, token `LABSKY_EVENT_TOKEN`). Also renders the Hermes vault (note names only) as a link graph: `VAULT_DIR=/vault`, `VAULT_FOLDERS=Hermes,Homelab,Knowledge`, those three folders mounted read-only from `/mnt/user/appdata/hermes/vault` (never `Private/`). Read-only, LAN only |
 | labsky-docker-proxy | internal | `tecnativa/docker-socket-proxy`: read-only Docker API for labsky (containers, info, events; no POST) |
 
 ### `mediacms` — video hosting
