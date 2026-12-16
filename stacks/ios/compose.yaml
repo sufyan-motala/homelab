@@ -1,9 +1,12 @@
 # iOS stack: a spare, dedicated iPhone that Hermes drives through MCP (mobile-mcp + WebDriverAgent).
-# Use case: draft the monthly house-bill payments in the Chexy app from bill screenshots; a human approves every send.
-# One privileged container: usbmuxd, go-ios (iOS 17+ tunnel, launches WDA), mobile-mcp (Streamable HTTP on :3000/mcp).
-# No host ports on purpose: WDA (:8100) is unauthenticated phone control, so only containers on the homelab network
-# can reach it. Hermes connects to http://ios-agent:3000/mcp with the bearer token MOBILEMCP_AUTH.
+# Use case: draft the monthly house-bill payments in the Chexy app from bill screenshots. The owner-approves-every-send
+# rule is Hermes policy; nothing in this stack enforces it (see README).
+# One container: usbmuxd, go-ios (iOS 17+ tunnel, launches WDA), mobile-mcp (Streamable HTTP on :3000/mcp).
+# No host ports on purpose. WDA (:8100) is unauthenticated phone control, but the `homelab` network is shared by every
+# stack, so entrypoint.sh firewalls :8100 to loopback inside the container (fail closed); only :3000 (bearer token) is
+# reachable. Hermes connects to http://ios-agent:3000/mcp with the bearer token MOBILEMCP_AUTH.
 # Pairing records persist in appdata; the WDA app is signed with the paid Apple Developer account (1 year).
+# Built from this repo (build: .), so Komodo must deploy it from a checkout that includes stacks/ios/.
 
 networks:
   homelab_net:
@@ -15,7 +18,13 @@ services:
     build: .
     container_name: ios-agent
     restart: unless-stopped
-    privileged: true # whole USB bus: an iPhone's device node changes on every reboot / mode switch
+    # Not privileged: only the USB bus (bind mount + cgroup rule for USB char devices, major 189, so a re-enumerated
+    # iPhone node stays usable) and NET_ADMIN for the :8100 firewall rule. UNVERIFIED on hardware; if usbmuxd cannot
+    # see the phone, fall back to `privileged: true` (and drop cap_add / device_cgroup_rules).
+    cap_add:
+      - NET_ADMIN
+    device_cgroup_rules:
+      - "c 189:* rmw"
     networks:
       - homelab_net
     environment:
@@ -27,9 +36,22 @@ services:
     volumes:
       - /dev/bus/usb:/dev/bus/usb
       - /mnt/user/appdata/ios-agent/lockdown:/var/lib/lockdown
-      - /mnt/user/appdata/ios-agent/config:/config # ASC .p8 key and the signed WDA assets (setup-wda.sh)
+      - /mnt/user/appdata/ios-agent/config:/config # ASC .p8 key and the signed WDA assets (setup-wda.sh); chmod 700
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+    # Healthy = usbmuxd running, mobile-mcp running (the [m] stops pgrep matching this shell's own command line) and
+    # :3000 answering HTTP with the bearer token (any status but 000 = connection failure). Says nothing about the
+    # phone or WDA: an unplugged phone is not a container fault.
     healthcheck:
-      test: ["CMD-SHELL", "pgrep usbmuxd >/dev/null && pgrep -f mcp-server-mobile >/dev/null"]
+      test:
+        - CMD-SHELL
+        - >-
+          pgrep -x usbmuxd >/dev/null
+          && pgrep -f '[m]cp-server-mobile' >/dev/null
+          && [ "$$(curl -s -o /dev/null -m 3 -w '%{http_code}' -H "Authorization: Bearer $$MOBILEMCP_AUTH" http://127.0.0.1:3000/mcp)" != 000 ]
       interval: 30s
       timeout: 5s
       retries: 3
+      start_period: 30s

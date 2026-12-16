@@ -293,11 +293,14 @@ Apps built from my own repos, each published as an image by that repo's CI. Kept
 
 | Service | Port | Purpose |
 | --- | --- | --- |
-| ios-agent | — (internal `:3000/mcp`) | One privileged container: usbmuxd, [go-ios](https://github.com/danielpaulus/go-ios) (iOS 17+ tunnel, launches WebDriverAgent), [mobile-mcp](https://github.com/mobile-next/mobile-mcp) (Streamable HTTP MCP, bearer `IOS_MCP_TOKEN`) |
+| ios-agent | — (internal `:3000/mcp`) | One container (not privileged; `NET_ADMIN` + USB cgroup rule, 1 GB limit): usbmuxd, [go-ios](https://github.com/danielpaulus/go-ios) (iOS 17+ tunnel, launches WebDriverAgent), [mobile-mcp](https://github.com/mobile-next/mobile-mcp) (Streamable HTTP MCP, bearer `IOS_MCP_TOKEN`) |
 
 - Purpose: a dedicated iPhone (logged into Chexy) that Hermes drives to draft the monthly house-bill payments from bill screenshots. Hermes never submits a payment without the owner's explicit approval.
-- No host ports: WebDriverAgent (`:8100`) is unauthenticated control of the phone. Hermes reaches `http://ios-agent:3000/mcp` over the `homelab` network, registered under `mcp_servers` in `/mnt/user/appdata/hermes/config.yaml` with the bearer token.
-- Pairing records persist in `/mnt/user/appdata/ios-agent/lockdown`; signing assets in `/mnt/user/appdata/ios-agent/config`.
+- No host ports. WebDriverAgent (`:8100`) is unauthenticated control of the phone and the `homelab` network is shared by every stack, so `entrypoint.sh` firewalls `:8100` to loopback inside the container (the container refuses to start if it can't). Only `:3000` (bearer token) is reachable. Hermes reaches `http://ios-agent:3000/mcp` over the `homelab` network, registered under `mcp_servers` in `/mnt/user/appdata/hermes/config.yaml` with the bearer token.
+- "The owner approves every send" is Hermes policy (prompt/skill), **not enforced by this stack**: anything holding `IOS_MCP_TOKEN` can drive the phone, including the Chexy app. Treat the token accordingly.
+- Pairing records persist in `/mnt/user/appdata/ios-agent/lockdown`; signing assets (incl. the App Store Connect `.p8`) in `/mnt/user/appdata/ios-agent/config`: `chmod 700` it, keys `600`.
+- The container exits if usbmuxd, the tunnel, mobile-mcp or the WDA loop dies, so `restart: unless-stopped` recovers it. Node image, `go-ios` and `mobile-mcp` are pinned in `stacks/ios/Dockerfile`; bump deliberately.
+- Komodo builds this stack (`build: .`), so its repo checkout must include `stacks/ios/`. Create the `ios` Komodo stack and its Environment (`IOS_*`) by hand.
 - Setup: plug in the phone, enable Developer Mode, tap Trust, create an App Store Connect API key, then `docker exec -it ios-agent /setup-wda.sh` (signs and installs WDA with the paid developer account, valid 1 year; no Mac needed). Not yet verified on hardware.
 
 ### `komodo` (not in repo)
