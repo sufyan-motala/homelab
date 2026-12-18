@@ -43,6 +43,7 @@ services:
     volumes:
       - /mnt/user/appdata/hermes:/opt/data
       - /mnt/user/jobs:/mnt/jobs # career profile output (tailored resumes/cover letters), SMB share \\the-ark\jobs
+      - /mnt/user/shorts:/mnt/shorts # short-form promo videos (shorts profile), SMB share \\the-ark\shorts
     deploy:
       resources:
         limits:
