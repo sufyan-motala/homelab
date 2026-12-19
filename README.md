@@ -165,6 +165,7 @@ Real values live only in each Komodo Stack's **Environment**. Komodo writes them
 | `LANGFUSE_ADMIN_EMAIL`, `LANGFUSE_ADMIN_PASSWORD` | ai-services | Langfuse UI login, created on first start only |
 | `HOMELAB_GITHUB_TOKEN` | ai | GitHub → Settings → Developer settings → Fine-grained tokens. Repos: `homelab`, `jarvis-vault` (plus the project repos Hermes ships); permission Contents read/write. Lets Hermes push. Not named `GITHUB_TOKEN`: Hermes hides that name from its tools |
 | `GARMIN_PERSONAL_API_KEY` | ai | Garmin personal API key, used by Hermes's tools |
+| `INSTAGRAM_ACCESS_TOKEN` | ai | Instagram Graph API long-lived access token for the `shorts` profile's autoposting (checked by `ig-token-check.py`; expires, so it is refreshed periodically) |
 
 ## Stacks
 
