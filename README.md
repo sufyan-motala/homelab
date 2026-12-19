@@ -280,12 +280,13 @@ Internal-only on the `homelab` network, except the `usage` dashboard (LAN port 9
 
 ### `apps` — my own projects
 
-Apps built from my own repos, each published as an image by that repo's CI. Kept out of `ops` so an app redeploy never restarts monitoring or Homepage. LAN only, except `transactions-demo` (public through the Cloudflare Tunnel).
+Apps built from my own repos, each published as an image by that repo's CI. Kept out of `ops` so an app redeploy never restarts monitoring or Homepage. LAN only, except `transactions-demo` and `selfhostd-promote` (public through the Cloudflare Tunnel).
 
 | Service | Port | Purpose |
 | --- | --- | --- |
 | transactions | 9124 → 8000 | [transactions](https://github.com/sufyan-motala/transactions): self-hosted bank-transaction viewer (SimpleFIN). Runs as `99:100`; SQLite in `/mnt/user/appdata/transactions` (back it up; holds encrypted bank credentials). Open self-registration, so it must stay LAN only. `TRANSACTIONS_SECRET_KEY` must never change |
 | transactions-demo | none (tunnel only) | Public demo of transactions (`DEMO_MODE=true`): a throwaway sandbox of sample data per visitor, no accounts, no outbound requests, data on tmpfs (256 MB). Cloudflare Tunnel route → `http://transactions-demo:8000`. Trusts `X-Forwarded-For` from the `homelab` network (172.20.0.0/16) |
+| selfhostd-promote | 9141 → 80 | Static promo site for selfhostd (private repo [sufyan-motala/selfhostd-promote](https://github.com/sufyan-motala/selfhostd-promote)), `nginx:alpine`, 64 MB. Files live in `/mnt/user/appdata/selfhostd-promote` (read-only mount), not in an image; publish/update with `scripts/update-selfhostd-promote.sh` (pulls `main`, copies to the-ark, no restart). nginx config is inline in the compose (`configs`): `Cache-Control: max-age=60` on everything. Public as promote.sufyan.ca |
 
 ### `komodo` (not in repo)
 
@@ -318,6 +319,7 @@ The only UDM Pro port forward is WireGuard (below). Nothing else is port-forward
 | --- | --- |
 | requests.sufyan.ca | seerr (`:5055`, behind Cloudflare Access) |
 | videos.sufyan.ca | mediacms (`:8090`) |
+| promote.sufyan.ca | selfhostd-promote (`:9141`, static site, no auth) |
 
 ### WireGuard
 

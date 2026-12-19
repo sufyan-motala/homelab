@@ -1,6 +1,6 @@
 # Apps stack: the owner's own projects, each built and published from its own repo (CI pushes the image).
-# Kept apart from `ops` so an app redeploy never restarts monitoring or Homepage. LAN only, except transactions-demo
-# (public via the Cloudflare Tunnel: cloudflared reaches it over the homelab network, no published port).
+# Kept apart from `ops` so an app redeploy never restarts monitoring or Homepage. LAN only, except transactions-demo and
+# selfhostd-promote (public via the Cloudflare Tunnel).
 
 services:
   # transactions: self-hosted bank-transaction viewer (github.com/sufyan-motala/transactions, SimpleFIN).
@@ -48,6 +48,41 @@ services:
       resources:
         limits:
           memory: 384M
+
+  # selfhostd-promote: static promo site (private repo sufyan-motala/selfhostd-promote). Files are NOT baked into an image:
+  # they live in /mnt/user/appdata/selfhostd-promote, published by scripts/update-selfhostd-promote.sh (no restart needed).
+  # Public as promote.sufyan.ca. Cloudflare Tunnel route: http://192.168.1.201:9141
+  selfhostd-promote:
+    image: nginx:alpine
+    container_name: selfhostd-promote
+    restart: always
+    networks:
+      - homelab_net
+    ports:
+      - "9141:80"
+    volumes:
+      - /mnt/user/appdata/selfhostd-promote:/usr/share/nginx/html:ro
+    configs:
+      - source: selfhostd-promote-nginx
+        target: /etc/nginx/conf.d/default.conf
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
+configs:
+  selfhostd-promote-nginx:
+    content: |
+      server {
+        listen 80;
+        root /usr/share/nginx/html;
+        index index.html;
+        # Short cache everywhere so config.js (Stripe links) and the page update within a minute of a publish
+        add_header Cache-Control "public, max-age=60, must-revalidate" always;
+        location / {
+          try_files $$uri $$uri/ =404;
+        }
+      }
 
 networks:
   homelab_net:
