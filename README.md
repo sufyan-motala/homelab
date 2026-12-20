@@ -32,10 +32,10 @@ UDM Pro (192.168.1.1) ── gateway, UniFi Network 11.1
 | Clients | Get **`192.168.1.2` (Technitium on oracle) as their only DNS server** via UDM DHCP |
 | Technitium (oracle) | Forwards over UDP to Cloudflare + Google (all four addresses raced on every miss), big cache (min TTL 300s) with prefetch and instant serve-stale, no blocking, no local DNSSEC. All settings in `infra/technitium/configure.sh` |
 | UDM Pro | Upstream (WAN) DNS `1.1.1.1` / `8.8.8.8`. Only used by the UDM itself |
-| the-ark host | Uses `192.168.1.2` (oracle) only (static, in Unraid network settings). No fallback, same as the rest of the LAN |
+| the-ark host | Uses `192.168.1.2` (oracle) first, `192.168.1.1` (UDM) as fallback (static, in Unraid network settings) |
 | IPv6 | Disabled on the Default network, so clients can't bypass Technitium via the UDM's IPv6 DNS |
 
-⚠️ **There is deliberately no fallback DNS server.** If **oracle** is down (reboot, power loss, Technitium restart), **the whole network loses DNS** until it's back. Emergency fix: in UniFi, set **Settings → Networks → Default → DHCP → DNS Server** to a public resolver (e.g. `1.1.1.1`) or Auto. The-ark also uses oracle only, so it loses DNS too (to restore it, set Unraid → Settings → Network Settings → DNS server to `192.168.1.1` or `1.1.1.1`). Oracle is built with Ansible; bring-up steps in [infra/README.md](infra/README.md#bring-up-oracle). Local names (`<host>.home.arpa`) are the `records` list in `configure.sh`. Technitium used to run on the-ark; it was removed on 2026-12-11 after the LAN moved to oracle.
+⚠️ **There is deliberately no fallback DNS server.** If **oracle** is down (reboot, power loss, Technitium restart), **the whole network loses DNS** until it's back. Emergency fix: in UniFi, set **Settings → Networks → Default → DHCP → DNS Server** to a public resolver (e.g. `1.1.1.1`) or Auto. The-ark uses oracle first with the UDM (`192.168.1.1`) as fallback, so it keeps resolving if oracle is down. Oracle is built with Ansible; bring-up steps in [infra/README.md](infra/README.md#bring-up-oracle). Local names (`<host>.home.arpa`) are the `records` list in `configure.sh`. Technitium used to run on the-ark; it was removed on 2026-12-11 after the LAN moved to oracle.
 
 ## the-ark
 
