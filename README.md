@@ -44,7 +44,7 @@ UDM Pro (192.168.1.1) ── gateway, UniFi Network 11.1
 | OS | Unraid 7.4.1 (hostname `the-ark`, SMB `\\the-ark`, mDNS `the-ark.local`) |
 | CPU | Intel Xeon E5-2697 v4 (18c/36t) |
 | RAM | 16 GB |
-| GPU | NVIDIA RTX 3060 Ti (driver 620.x via `nvidia-driver` plugin). Shared by Plex, Scrypted, and subgen |
+| GPU | NVIDIA RTX 3060 Ti (driver 620.x via `nvidia-driver` plugin). Shared by Plex, Scrypted, subgen and Ollama |
 | Access | Web UI `http://192.168.1.201`, SSH `ssh the-ark` (root, key auth) |
 
 ### Storage
@@ -118,7 +118,7 @@ A file mounted into a container must be added to this list, or changes to it won
 | --- | --- | --- |
 | Backup Core Database | daily 01:00 | Writes to `/etc/komodo/backups` (persistent, via the symlink above, i.e. `/mnt/user/appdata/komodo/run/backups`) |
 | Global Auto Update | daily 03:00 | Currently does nothing for these stacks: image polling / auto-update is off. Images update only on redeploy |
-| Rotate Server Keys | — | Komodo default |
+| Rotate Server Keys | daily 06:00 | Komodo default |
 | docker-cleanup | Sun 04:30 (Toronto) | Prunes unused images, then build cache, in separate stages (executions in one stage run in parallel and fail with "Resource is busy"). Never volumes, containers, networks or system |
 
 Komodo's own database lives in Docker named volumes (`komodo_mongo-data`) inside the Docker image on the cache pool, so it persists across reboots.
@@ -169,11 +169,11 @@ Real values live only in each Komodo Stack's **Environment**. Komodo writes them
 
 ## Stacks
 
-Grouped by how often they change and what a restart breaks, so routine edits never redeploy DNS or Home Assistant. Bridge-network services share the `homelab` network, created by `network` (so **deploy `network` first** on a fresh install), and reach each other by `container_name` (e.g. `http://subgen:9000`).
+Grouped by how often they change and what a restart breaks, so routine edits never drop the tunnel, the VPN or Home Assistant. Bridge-network services share the `homelab` network, created by `network` (so **deploy `network` first** on a fresh install), and reach each other by `container_name` (e.g. `http://subgen:9000`).
 
-### `network` — DNS, the tunnel and WireGuard
+### `network` — the tunnel and WireGuard
 
-⚠️ A redeploy takes **DNS down for the whole network** for a few seconds. Change it rarely.
+⚠️ A redeploy drops the Cloudflare Tunnel and WireGuard for a few seconds. Change it rarely. DNS is not in this stack (see [DNS](#dns)).
 
 | Service | Port | Purpose |
 | --- | --- | --- |
@@ -238,7 +238,7 @@ Kept to Hermes alone on purpose: redeploying `ai` restarts Hermes (and the Teleg
 
 | Service | Port | Purpose |
 | --- | --- | --- |
-| hermes | 9121 → 9120 (webapp) | [Hermes Agent](https://hermesagent.com) (Nous Research). LLM via the Claude subscription (OpenRouter is fallback only); chat in the webapp (LAN, basic auth `admin`) or Telegram (allowlisted users only) |
+| hermes | 9121 → 9120 (webapp), 8642 (published for the API server; LAN/VPN only) | [Hermes Agent](https://hermesagent.com) (Nous Research). LLM via the Claude subscription (OpenRouter is fallback only); chat in the webapp (LAN, basic auth `admin`) or Telegram (allowlisted users only) |
 
 - State and config in `/mnt/user/appdata/hermes` (`config.yaml`, `.env`, `SOUL.md`, memories, skills, sessions). Hermes owns these files and migrates them on upgrade, so they are not in this repo. Change settings with `docker exec hermes hermes config set <key> <value>`.
 - Settings applied there: `model.provider claude-subscription-directsdk-experimental` + `model.default sonnet` (`fallback_providers`: OpenRouter `anthropic/claude-sonnet-5.5`; every `auxiliary.*` task pinned to the subscription), `webapp.enabled/host 0.0.0.0/port 9120`, `memory.provider honcho`, and `terminal.env_passthrough` (names of `ai` keys exposed to its tools; not a security boundary, Hermes only blocks its own provider keys).
@@ -351,7 +351,7 @@ stacks/                  # one dir per Komodo stack, each with compose.yaml
 │   └── monitoring/      # prometheus.yml, blackbox.yml, snmp.yml, Grafana provisioning + dashboards
 ├── mediacms/
 │   └── local_settings.py
-├── apps/                # transactions (my own projects)
+├── apps/                # transactions, transactions-demo, selfhostd-promote (my own projects)
 ├── ai/                  # hermes (Hermes Agent)
 └── ai-services/         # honcho, ollama, searxng, usage, crawl4ai, miniflux, langfuse, changedetection
     ├── searxng/settings.yml
@@ -362,7 +362,8 @@ infra/                   # bare-metal hosts, built with Ansible (see infra/READM
 ├── technitium/          # configure.sh: applies DNS settings to oracle's Technitium via API (run by Ansible)
 └── grafana/             # homelab_dashboard.py: generates the Homelab dashboard JSON shown on argus
 scripts/
-└── sync-env.sh          # rebuilds local .env from Komodo
+├── sync-env.sh          # rebuilds local .env from Komodo
+└── update-selfhostd-promote.sh  # publishes the selfhostd-promote site files to the-ark
 .env.example             # template for .env (just the Komodo key; sync-env.sh fills the rest)
 .env                     # local only (gitignored): API keys for managing the lab from this machine
 ```

@@ -30,7 +30,7 @@ argus is an ASUS N3700T mini PC (Pentium N3700, 4 GB, 64 GB mSATA) with a 24" 10
    ```
    It reboots by itself when kernel args change (argus serves nothing critical). If the box is still on a DHCP address, run once with `-e ansible_host=<that IP> -e allow_reboot=false`, then `sudo reboot` it by hand: it comes back on `static_ip` from `inventory/hosts.yml`. Re-runs are idempotent (`changed=0`).
 
-Roles: `base`, `kiosk_tuning`, `static_ip`, `node_exporter`, `kiosk`.
+Roles: `base`, `kiosk_tuning`, `kiosk_cleanup`, `static_ip`, `node_exporter`, `kiosk`.
 
 - The screen: `kiosk.service` runs cage (a one-app Wayland compositor) + Chromium on tty1. Chromium opens `/opt/kiosk/index.html`, which splits the screen into two iframes. URLs, split, per-pane zoom and reload interval are `kiosk_*` in `inventory/group_vars/argus.yml`. If Grafana stops answering for 30 s, the page turns red ("the-ark unreachable since HH:MM") and reloads both panes when it's back. Chromium restarts daily (long-running Grafana tabs leak memory) and keeps its profile in RAM.
 - See what's on the screen from anywhere: `ssh argus sudo kiosk-screenshot` writes `/tmp/kiosk.png`.
