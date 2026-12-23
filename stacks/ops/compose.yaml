@@ -74,7 +74,7 @@ services:
       - /mnt/user/appdata/prometheus/secrets:/etc/prometheus/secrets:ro # technitium_token (not in git)
 
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:13.4.1 # CVE-2026-142621 (anonymous RCE via SQL expressions)
     container_name: grafana
     restart: always
     user: "0:0" # same reason as prometheus
