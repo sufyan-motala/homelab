@@ -21,7 +21,7 @@ UDM Pro (192.168.1.1) ── gateway, UniFi Network 11.1
    ├── UAP-nanoHD (192.168.1.3)
    ├── UAP-AC-LR  (192.168.1.4)
    ├── oracle     (192.168.1.2) ── Debian 13, bare metal: the network's DNS (Technitium, native) + NUT
-   ├── argus      (192.168.1.203) ── Debian 13, mini PC + monitor on the rack: shows Grafana (thin client)
+   ├── argus      (192.168.1.203) ── Debian 13, mini PC + monitor on the rack: shows Grafana on the left half and labsky (2D view, `?view=2d`) on the right (thin client)
    └── the-ark    (192.168.1.201) ── Unraid, all services
 ```
 
