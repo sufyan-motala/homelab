@@ -83,7 +83,7 @@ Unraid plugins: Community Applications, Compose Manager, Fix Common Problems, Nv
 Komodo (v2.3.4, <http://192.168.1.201:9120>) runs on the-ark and is the only way stacks get deployed.
 
 - Komodo itself (core + periphery + mongo) is **not** in this repo. Its compose file is at `/mnt/user/appdata/komodo/mongo.compose.yaml` with secrets in `compose.env` alongside it. Periphery's run directory `/etc/komodo` (stack checkouts, backups) is a **symlink to `/mnt/user/appdata/komodo/run`**, created by a line near the top of `/boot/config/go` (Unraid's `/etc` is RAM). This makes single-file bind mounts survive reboots: Docker autostart no longer finds an empty `/etc/komodo` and creates directories where files should be. The symlink dangles until the array starts, which is before Docker does. **The go line must never create anything under `/mnt/user`** (no `mkdir -p`): `/mnt/user` is the mount point for the user shares, and if it isn't empty when the array starts, Unraid doesn't mount the shares. Docker then makes a new empty `docker.img` in RAM, so no containers show up (this happened on 2026-12-13). **Gotcha:** if the run directory is ever moved, re-cloned or its symlink changed, containers that bind-mount a *directory* from a checkout (homepage's `./homepage`) keep the old mount and see an empty folder, so Homepage regenerates its stock sample config. A plain redeploy or restart doesn't fix it; recreate the container (Komodo `DestroyStack` then `DeployStack` with `services: [homepage]`).
-- One Komodo server (`Local`) and eight Stacks: `network`, `media`, `home`, `ops`, `mediacms`, `ai`, `ai-services`, `apps` (see [Stacks](#stacks)). Each tracks `sufyan-motala/homelab@main` over HTTPS (GitHub account token stored in Komodo), with run directory `stacks/<stack>` and env file `.env`. Secrets: see [Secrets](#secrets).
+- One Komodo server (`Local`) and nine Stacks: `network`, `media`, `media-automation`, `home`, `ops`, `mediacms`, `ai`, `ai-services`, `apps` (see [Stacks](#stacks)). Each tracks `sufyan-motala/homelab@main` over HTTPS (GitHub account token stored in Komodo), with run directory `stacks/<stack>` and env file `.env`. Secrets: see [Secrets](#secrets).
 - Users: `admin` (owner) and `ai_agent`, an **admin** service user whose API key is used by AI agents, Homepage's Komodo widget and `sync-env.sh`.
 
 ### Pushing to `main` deploys automatically
@@ -135,11 +135,11 @@ Real values live only in each Komodo Stack's **Environment**. Komodo writes them
 | --- | --- | --- |
 | `TECHNITIUM_ADMIN_PASSWORD` | ai | Admin password of oracle's Technitium (`infra/technitium/configure.sh` and Ansible log in with it; no stack deploys it) |
 | `CLOUDFLARE_TUNNEL_TOKEN` | network | Cloudflare Zero Trust → Networks → Tunnels → the tunnel → token (passed to cloudflared as `TUNNEL_TOKEN`, not on the command line) |
-| `SONARR_API_KEY`, `RADARR_API_KEY` | media, ops, ai | Sonarr / Radarr → Settings → General → API Key (also read by labsky) (recyclarr reads them via `!env_var` in `recyclarr.yml`) |
+| `SONARR_API_KEY`, `RADARR_API_KEY` | media, media-automation (Sonarr only), ops, ai | Sonarr / Radarr → Settings → General → API Key (also read by labsky) (recyclarr reads them via `!env_var` in `recyclarr.yml`) |
 | `RECYCLARR_API_KEY` | media | Recyclarr's own key for its built-in API (port 7982 inside the container). Not a Sonarr/Radarr key |
 | `PROWLARR_API_KEY`, `BAZARR_API_KEY` | ops, ai | Settings → General → API Key (also read by labsky) |
 | `SABNZBD_API_KEY` | ops, ai | SABnzbd → Config → General → API Key (also read by labsky) |
-| `TAUTULLI_API_KEY` | ops, ai | Tautulli → Settings → Web Interface → API Key (also read by labsky) |
+| `TAUTULLI_API_KEY` | media-automation, ops, ai | Tautulli → Settings → Web Interface → API Key (also read by labsky) |
 | `SEERR_API_KEY` | ops, ai | Seerr → Settings → General → API Key (also read by labsky) |
 | `PLEX_TOKEN` | ops, ai | `PlexOnlineToken` in `/mnt/user/appdata/binhex-plex/Plex Media Server/Preferences.xml` |
 | `HASS_TOKEN` | ops, ai | Home Assistant → Profile → Security → Long-lived access tokens |
@@ -194,6 +194,15 @@ Grouped by how often they change and what a restart breaks, so routine edits nev
 | prowlarr | 9696 | Indexer manager |
 | recyclarr | — | Syncs TRaSH quality profiles to Sonarr/Radarr (`recyclarr.yml`) |
 | sabnzbd | 8081 → 8080 | Usenet downloader. Mounts `/mnt/user/data`, never `/mnt/cache/data` (the mover deletes that folder) |
+
+### `media-automation` — library upkeep
+
+| Service | Port | Purpose |
+| --- | --- | --- |
+| prefetcharr | — | Watches Tautulli every 15 min; with 5 or fewer episodes left it has Sonarr fetch the next season |
+| maintainerr | — (internal `:6246`) | Removes titles nobody has played for 30 days, after 14 days in a "Leaving Soon" collection. Tag `keep` in Sonarr/Radarr to protect. No host port (no login); rules in `/mnt/user/appdata/maintainerr` |
+
+Sonarr and Radarr keep deleted files for 7 days in `/mnt/user/data/recycle`.
 
 ### `home` — home automation and cameras
 

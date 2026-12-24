@@ -1,0 +1,45 @@
+# Keeps the library in step with what people watch: prefetcharr downloads ahead,
+# maintainerr removes what nobody plays. Separate from `media` so changes here never restart Plex.
+
+networks:
+  homelab_net:
+    name: homelab # created by the network stack, so deploy that first
+    external: true
+
+services:
+  prefetcharr:
+    image: phueber/prefetcharr:latest
+    container_name: prefetcharr
+    restart: always
+    user: 99:100
+    networks:
+      - homelab_net
+    environment:
+      TZ: America/Toronto
+      PREFETCHARR_CONFIG: |
+        interval = 900
+        log_level = "Info"
+        prefetch_num = 5
+        request_seasons = true
+
+        [media_server]
+        type = "Tautulli"
+        url = "http://tautulli:8181"
+        api_key = "${TAUTULLI_API_KEY}"
+
+        [sonarr]
+        url = "http://sonarr:8989"
+        api_key = "${SONARR_API_KEY}"
+
+  # No host port: its UI/API has no login and can delete media. Rules and connections live in /opt/data.
+  maintainerr:
+    image: ghcr.io/maintainerr/maintainerr:latest
+    container_name: maintainerr
+    restart: always
+    user: 99:100
+    networks:
+      - homelab_net
+    environment:
+      TZ: America/Toronto
+    volumes:
+      - /mnt/user/appdata/maintainerr:/opt/data
