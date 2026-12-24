@@ -202,8 +202,6 @@ Grouped by how often they change and what a restart breaks, so routine edits nev
 | prefetcharr | — | Watches Tautulli every 15 min; with 5 or fewer episodes left it has Sonarr fetch the next season |
 | maintainerr | — (internal `:6246`) | Removes titles nobody has played for 30 days, after 14 days in a "Leaving Soon" collection. Tag `keep` in Sonarr/Radarr to protect. No host port (no login); rules in `/mnt/user/appdata/maintainerr` |
 
-Sonarr and Radarr keep deleted files for 7 days in `/mnt/user/data/recycle`.
-
 ### `home` — home automation and cameras
 
 | Service | Port | Purpose |
