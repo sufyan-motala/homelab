@@ -21,6 +21,7 @@ services:
         log_level = "Info"
         prefetch_num = 5
         request_seasons = true
+        connection_retries = 6
 
         [media_server]
         type = "Tautulli"
