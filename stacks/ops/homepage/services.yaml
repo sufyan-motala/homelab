@@ -158,6 +158,25 @@
         server: unraid
         container: transactions
 
+    - selfhostd promo:
+        icon: mdi-bullhorn
+        description: Public promo site
+        href: http://192.168.1.201:9141
+        server: unraid
+        container: selfhostd-promote
+
+    - Maintainerr:
+        icon: maintainerr.png
+        description: Unplayed-media cleanup
+        server: unraid
+        container: maintainerr
+
+    - Prefetcharr:
+        icon: mdi-download-multiple
+        description: Fetches next seasons
+        server: unraid
+        container: prefetcharr
+
     - Honcho:
         icon: mdi-brain
         description: Hermes memory

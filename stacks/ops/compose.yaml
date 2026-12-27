@@ -74,7 +74,7 @@ services:
       - /mnt/user/appdata/prometheus/secrets:/etc/prometheus/secrets:ro # technitium_token (not in git)
 
   grafana:
-    image: grafana/grafana:13.4.1 # CVE-2026-142621 (anonymous RCE via SQL expressions)
+    image: grafana/grafana:latest # needs >= 13.4.1: CVE-2026-142621 (anonymous RCE via SQL expressions)
     container_name: grafana
     restart: always
     user: "0:0" # same reason as prometheus
@@ -300,7 +300,7 @@ services:
 
   # Read-only Docker API for Homepage: container status and stats only. No host port, no POST.
   homepage-docker-proxy:
-    image: tecnativa/docker-socket-proxy:v0.5.0
+    image: tecnativa/docker-socket-proxy:3.4 # HAProxy line pin (security boundary); v* tags are deprecated upstream
     container_name: homepage-docker-proxy
     restart: always
     networks:
@@ -317,7 +317,7 @@ services:
 
   # Read-only Docker API for labsky: container list/stats, info and events only. No host port, no POST.
   labsky-docker-proxy:
-    image: tecnativa/docker-socket-proxy:v0.5.0
+    image: tecnativa/docker-socket-proxy:3.4 # HAProxy line pin (security boundary); v* tags are deprecated upstream
     container_name: labsky-docker-proxy
     restart: always
     networks:
