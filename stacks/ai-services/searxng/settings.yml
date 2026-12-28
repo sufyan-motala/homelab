@@ -14,3 +14,11 @@ server:
   limiter: false          # no public exposure, and the bot detection would block Hermes
   image_proxy: false
   public_instance: false
+
+# DuckDuckGo (CAPTCHA) and Google CSE (rate limited) keep failing since 2026-12-26.
+# yahoo and bing still return results from this host.
+engines:
+  - name: yahoo
+    disabled: false
+  - name: bing
+    disabled: false
