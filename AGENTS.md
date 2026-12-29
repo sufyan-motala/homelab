@@ -55,7 +55,7 @@ k read '{"type":"ListUpdates","params":{}}'    # deploy/procedure history
 Before pushing:
 
 - Validate: `docker compose -f stacks/<stack>/compose.yaml config -q` (with dummy values for `${VAR}`s).
-- A full redeploy runs `docker compose pull`, so **every `:latest` container in that stack updates and restarts** (Plex included). Tell the user. Any `network` redeploy takes **DNS down for the whole LAN**.
+- A full redeploy runs `docker compose pull`, so **every `:latest` container in that stack updates and restarts** (Plex included). Tell the user. Any `network` redeploy drops the **Cloudflare Tunnel and WireGuard** for a few seconds (DNS is on oracle, not in this stack).
 - New secret: add it to the Environment in Komodo of **each stack whose compose reads it**, first. Add it to the `ai` stack only if Hermes or its scripts actually read it (that stack is Hermes's key set, not a master copy; extra keys there are extra access). Then add a row to the README Secrets table. Remove a key from every stack that no longer reads it.
 - New mounted config file: add it to the stack's `config_files` in Komodo (`UpdateStack`; the list is replaced whole, so read it and append), with `services` and `requires: Restart`, and to the README table.
 - New file under `ops/homepage/`: Homepage generates missing files (e.g. `custom.css`) in the server checkout, and Komodo's `git pull --rebase` fails if an untracked file sits where a tracked one is added. Check `ssh the-ark 'git -C /etc/komodo/stacks/ops status --short'`. On a clash, add the path to that checkout's `.git/info/exclude` (with approval).
@@ -68,14 +68,14 @@ Never run `docker compose up` by hand on the-ark (it creates a second compose pr
 
 ## Conventions
 
-- Stacks are grouped by how often they change and what a restart breaks: `network` (DNS, tunnel), `media`, `home`, `ops`, `mediacms`, `ai` (Hermes only: a redeploy restarts it), `ai-services` (everything Hermes uses: memory, voice, search; put new self-hosted helpers here), `apps` (the owner's own projects, published as images by their repos). Keep frequently changed services out of `network`. A new stack needs a Komodo Stack (same repo and git account, run directory `stacks/<name>`, env file `.env`), its `config_files`, and a `poll-<name>-stack` procedure (`DeployStackIfChanged`, every minute).
+- Stacks are grouped by how often they change and what a restart breaks: `network` (tunnel, WireGuard), `media`, `media-automation`, `home`, `ops`, `mediacms`, `ai` (Hermes only: a redeploy restarts it), `ai-services` (everything Hermes uses: memory, voice, search; put new self-hosted helpers here), `apps` (the owner's own projects, published as images by their repos). Keep frequently changed services out of `network`. A new stack needs a Komodo Stack (same repo and git account, run directory `stacks/<name>`, env file `.env`), its `config_files`, and a `poll-<name>-stack` procedure (`DeployStackIfChanged`, every minute).
 - Shared network `homelab`, created by `network`; other stacks join it with `name: homelab`, `external: true`. Set `container_name` explicitly: Homepage widgets and inter-service URLs (e.g. `http://sonarr:8989`) depend on it.
 - Config: `/mnt/user/appdata/<service>:/config`. Media and downloads: `/mnt/user/data` (single mount, for hardlinks).
 - `PUID=99`, `PGID=100`, `TZ=America/Toronto` (the `x-common-env` anchor in `media`). GPU: `deploy.resources.reservations.devices` with `driver: nvidia`.
 - Use `:latest` (or the rolling equivalent). Don't pin or suggest pinning; the owner wants updates on redeploy. Exceptions: major-version tags that need manual migration (`postgres:15-alpine`, `wg-easy:15`), `ollama` (pinned on request: private-data LLM), `docker-socket-proxy` (security boundary).
 - Adding a service: also add it to `stacks/ops/homepage/services.yaml` and the README tables.
 - Technitium settings: edit and re-run `infra/technitium/configure.sh`, never the web UI. It targets oracle (`192.168.1.2`) by default; pass another host as the first argument.
-- Public exposure only via the Cloudflare Tunnel (routes in the Cloudflare dashboard, pointing at host ports), never UDM port forwards.
+- Public exposure only via the Cloudflare Tunnel (routes in the Cloudflare dashboard, pointing at host ports; `transactions-demo` has none and is routed by container name), never UDM port forwards.
 
 ## Safety rules on the-ark
 

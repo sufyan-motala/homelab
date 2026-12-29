@@ -9,7 +9,7 @@ All of it is **Ansible** (`ansible/`): it turns a freshly installed Debian box i
 | Host | Status | Role | IP |
 | --- | --- | --- | --- |
 | `argus` | running | The screen on top of the rack: a thin client (no Docker). Chromium kiosk shows Grafana from the-ark (left) and labsky, the galaxy dashboard (right, ops stack :9123) | 192.168.1.203 |
-| `oracle` | in progress | **The network's only DNS server** (Technitium, native, no Docker) + NUT server for the UPS (Docker), tuned for lowest latency | 192.168.1.2 |
+| `oracle` | running | **The network's only DNS server** (Technitium, native, no Docker) + NUT server for the UPS (Docker), tuned for lowest latency | 192.168.1.2 |
 
 Static IPs sit outside the DHCP pool (.11-.200).
 
@@ -53,7 +53,7 @@ Prometheus (metrics database) and Grafana run on **the-ark** in the `ops` stack 
 
 - Prometheus: <http://192.168.1.201:9090>, 1 year / max 50 GB in `/mnt/user/appdata/prometheus`. Grafana: <http://192.168.1.201:3030> (anonymous viewers are read-only; log in as `admin` to edit).
 - Targets and probes: `stacks/ops/monitoring/prometheus.yml`. Push to `main` and Komodo restarts only Prometheus.
-- The dashboard: `infra/grafana/homelab_dashboard.py` builds `stacks/ops/monitoring/grafana/dashboards/homelab.json` (stdlib Python; edit the script, not the JSON). It's laid out for the left half of argus's screen (960 x 1080) with no scrolling: internet + network stats, a servers table (status, CPU, RAM, disk, temp, load, uptime), CPU and internet traffic history, the-ark storage / GPU / busiest containers, UniFi devices, DNS stats, and up/down tiles for every web service. Push to `main`; Grafana reloads it within 10 s.
+- The dashboard: `infra/grafana/homelab_dashboard.py` builds `stacks/ops/monitoring/grafana/dashboards/homelab.json` (stdlib Python; edit the script, not the JSON). It's laid out for the left half of argus's screen (960 x 1080) with no scrolling: internet + network stats, a servers table (status, CPU, RAM, disk, temp, load, uptime), CPU and internet traffic history, the-ark storage / GPU / busiest containers, UniFi devices, DNS stats, and up/down tiles for the main web services (the `http` job in `prometheus.yml`). Push to `main`; Grafana reloads it within 10 s.
 
 | Source | Exporter | Where |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ Not collected yet: the UPS (NUT) until its USB cable is plugged into oracle; per
 
 ## Bring up oracle
 
-oracle replaces Technitium on the-ark as the **only** DNS server. Build and test it alongside the-ark, then cut over.
+oracle replaced Technitium on the-ark as the **only** DNS server (cut over; Technitium removed from the-ark 2026-12-11). These steps are kept for rebuilding it; Phase 4 is already done.
 
 **Phase 0: BIOS.** Restore on AC power loss = **Power On** (it must come back by itself after an outage). C-states off (or C1 only), ASPM off, any "energy efficient"/"eco" mode off, power profile = performance.
 

@@ -64,6 +64,7 @@ Shares:
 | `system` | cache only | Docker image, libvirt |
 | `data` | cache → array (mover) | Media + downloads (TRaSH-style layout) |
 | `jobs` | default | Hermes `career` profile output: tailored resumes + cover letters per job (`/mnt/jobs` in the hermes container; created once and chowned 99:100 on the host; the former `jobs-init` one-shot was removed because Komodo flags exited containers as unhealthy). SMB: private, Sufyan R/W |
+| `shorts` | — | Short-form promo videos from the Hermes `shorts` profile (`/mnt/shorts` in the hermes container). SMB share |
 
 `/mnt/user/data` layout:
 
@@ -321,7 +322,7 @@ Restore (on the-ark, as root; stop Hermes first for a full restore):
 
 ## Public exposure
 
-The only UDM Pro port forward is WireGuard (below). Nothing else is port-forwarded. Public access goes through the Cloudflare Tunnel, whose hostname → service routes are configured in the Cloudflare Zero Trust dashboard, not in this repo. Routes point at host ports (`http://192.168.1.201:<port>`), not container names, so they don't depend on Docker networks.
+The only UDM Pro port forward is WireGuard (below). Nothing else is port-forwarded. Public access goes through the Cloudflare Tunnel, whose hostname → service routes are configured in the Cloudflare Zero Trust dashboard, not in this repo. Routes point at host ports (`http://192.168.1.201:<port>`), not container names, so they don't depend on Docker networks. The exception is `transactions-demo`, which has no host port and is routed to `http://transactions-demo:8000`.
 
 | Hostname | Service |
 | --- | --- |
