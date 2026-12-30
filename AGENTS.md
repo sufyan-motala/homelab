@@ -35,9 +35,8 @@ Infrastructure-as-code for a personal homelab: the-ark (Unraid, all services) pl
 Keys are in the gitignored repo-root `.env`, generated from Komodo by `scripts/sync-env.sh` (see [Secrets in README.md](README.md#secrets)). Load without printing: `set -a; . ./.env; set +a`. Never echo, log or commit values, and keep them out of command labels and error messages (e.g. don't interpolate a key into a string that a failing script would print).
 
 ```sh
-# UDM Pro
-curl -sk -H "X-API-KEY: $UNIFI_API_KEY" https://192.168.1.1/proxy/network/integration/v1/sites
-# then /sites/<siteId>/devices | /clients | /networks | /wifi/broadcasts
+# UDM Pro: GET https://192.168.1.1/proxy/network/integration/v1/sites (self-signed TLS), header X-API-KEY
+# from UNIFI_API_KEY; then /sites/<siteId>/devices | /clients | /networks | /wifi/broadcasts
 
 # Komodo API v2: POST /read, /execute or /write with {"type": ..., "params": ...}
 k() { curl -s -X POST "http://192.168.1.201:9120/$1" -H 'Content-Type: application/json' \
