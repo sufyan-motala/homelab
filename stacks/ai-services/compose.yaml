@@ -320,6 +320,7 @@ services:
       SALT: ${LANGFUSE_SALT}
       ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY}
       TELEMETRY_ENABLED: "false"
+      AUTH_DISABLE_SIGNUP: "true"
       CLICKHOUSE_MIGRATION_URL: clickhouse://langfuse-clickhouse:9000
       CLICKHOUSE_URL: http://langfuse-clickhouse:8123
       CLICKHOUSE_USER: langfuse
@@ -495,7 +496,15 @@ services:
           memory: 512M
 
   changedetection-browser:
-    image: dgtlmoon/sockpuppetbrowser:latest
+    # Built locally so Chrome is current: the published `latest` (built 2026-11-15) predates the fix for
+    # CVE-2026-155242. Layers are cached, so a newer Chrome needs `build --no-cache --pull`.
+    # Go back to `image: dgtlmoon/sockpuppetbrowser:latest` once upstream ships a newer image.
+    image: local/sockpuppetbrowser:chrome-current
+    build:
+      context: https://github.com/dgtlmoon/sockpuppetbrowser.git#ebbd340fdd9954c6d91e0fbb2ea7987a5106df20
+      args:
+        CHROME_VERSION: current
+    pull_policy: build
     container_name: changedetection-browser
     restart: unless-stopped
     networks:
