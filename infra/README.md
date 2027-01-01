@@ -61,6 +61,8 @@ Prometheus (metrics database) and Grafana run on **the-ark** in the `ops` stack 
 | the-ark | `node-exporter`, `cadvisor` (containers), `nvidia-gpu-exporter` (RTX 3060 Ti) | `ops` stack |
 | UniFi (UDM Pro, switch, APs, clients, WAN) | `unpoller`, using `UNIFI_API_KEY` | `ops` stack |
 | Technitium (oracle) | built-in `/api/dashboard/metrics/text` (Technitium 15+), metrics prefixed `technitium_` | token of Technitium user `monitoring` (Dashboard: View only) |
+| UDM Pro and UniFi devices over SNMP | `snmp-exporter` (`monitoring/snmp.yml`) | `ops` stack |
+| Plex streams (from Tautulli) | `plex-exporter` (`monitoring/plex_exporter.py`) | `ops` stack |
 | Ping, DNS, web services | `blackbox` (ICMP, a real DNS query through oracle, HTTP checks) | `ops` stack |
 
 Two secrets live only in appdata on the-ark (mode 400), not in Komodo or git; backups in the gitignored `secrets.yml`:

@@ -64,6 +64,7 @@ Shares:
 | `system` | cache only | Docker image, libvirt |
 | `data` | cache → array (mover) | Media + downloads (TRaSH-style layout) |
 | `jobs` | default | Hermes `career` profile output: tailored resumes + cover letters per job (`/mnt/jobs` in the hermes container; created once and chowned 99:100 on the host; the former `jobs-init` one-shot was removed because Komodo flags exited containers as unhealthy). SMB: private, Sufyan R/W |
+| `backups` | array-backed | Daily Hermes and honcho-db backups (see [Backups](#backups)). SMB: private |
 | `shorts` | — | Short-form promo videos from the Hermes `shorts` profile (`/mnt/shorts` in the hermes container). SMB share |
 
 `/mnt/user/data` layout:
@@ -227,7 +228,7 @@ Grouped by how often they change and what a restart breaks, so routine edits nev
 | node-exporter | 9100 (host network) | the-ark host metrics |
 | cadvisor | internal | Per-container CPU/RAM/network |
 | nvidia-gpu-exporter | internal | RTX 3060 Ti metrics (NVML, `utility` capability only) |
-| labsky | 9123 → 8080 | [labsky](https://github.com/sufyan-motala/labsky): the lab as a live 3D galaxy (for argus's screen). Reads Prometheus, Scrutiny, Tautulli, SABnzbd and Docker (via the proxy); Hermes posts its activity to `POST /api/events` (plugin `labsky-feed`, token `LABSKY_EVENT_TOKEN`). Also renders the Hermes vault (note names only) as a link graph: `VAULT_DIR=/vault`, `VAULT_FOLDERS=Hermes,Homelab,Knowledge`, those three folders mounted read-only from `/mnt/user/appdata/hermes/vault` (never `Private/`). Read-only, LAN only |
+| labsky | 9123 → 8080 | [labsky](https://github.com/sufyan-motala/labsky): the lab as a live 3D galaxy (for argus's screen). Reads Prometheus, Scrutiny, Tautulli, SABnzbd, Docker (via the proxy) and other services (see `stacks/ops/compose.yaml`); Hermes posts its activity to `POST /api/events` (plugin `labsky-feed`, token `LABSKY_EVENT_TOKEN`). Also renders the Hermes vault (note names only) as a link graph: `VAULT_DIR=/vault`, `VAULT_FOLDERS=Hermes,Homelab,Knowledge`, those three folders mounted read-only from `/mnt/user/appdata/hermes/vault` (never `Private/`). Read-only, LAN only |
 | labsky-docker-proxy | internal | `tecnativa/docker-socket-proxy`: read-only Docker API for labsky (containers, info, events; no POST) |
 
 ### `mediacms` — video hosting
@@ -259,7 +260,7 @@ Kept to Hermes alone on purpose: redeploying `ai` restarts Hermes (and the Teleg
 
 ### `ai-services` — services Hermes uses
 
-Internal-only on the `homelab` network, except the `usage` dashboard (LAN port 9122), Miniflux (9125), Langfuse (9126) and changedetection.io (9127). Redeploying this stack never restarts Hermes, but briefly interrupts its memory, voice and search.
+Internal-only on the `homelab` network, except the `usage` dashboard (LAN port 9122), Miniflux (9125), Langfuse (9126) and changedetection.io (9127). Redeploying this stack never restarts Hermes, but briefly interrupts its memory and search.
 
 | Service | Port | Purpose |
 | --- | --- | --- |
@@ -284,7 +285,7 @@ Internal-only on the `homelab` network, except the `usage` dashboard (LAN port 9
 | changedetection-browser | — | `sockpuppetbrowser` headless Chrome the watcher uses for JS-rendered pages (`PLAYWRIGHT_DRIVER_URL`), 1 GB limit |
 
 - Honcho has no host ports and auth is off. It is reachable only from the `homelab` network (`http://honcho-api:8000`). Its LLM (`anthropic/claude-haiku-5.5`) and embedding (`openai/text-embedding-3-small`) calls use `OPENROUTER_API_KEY`. Hermes points at it via `/mnt/user/appdata/hermes/honcho.json` (`baseUrl`). `pg15` is pinned: a major upgrade needs a dump/restore.
-- Voice (disabled 2026-12-13, services commented out in `compose.yaml`): `kokoro` and `speaches` have no host ports. Hermes reaches STT through `STT_OPENAI_BASE_URL`/`STT_OPENAI_MODEL` (compose env, `ai` stack) and TTS through `tts.openai.base_url http://kokoro:8880/v1` + `tts.openai.voice bm_george` (set with `hermes config set`; `tts.provider openai`, `stt.provider openai`). `VOICE_TOOLS_OPENAI_KEY` is a placeholder, not a secret.
+- Voice (disabled 2026-12-13, services commented out in `compose.yaml`): `kokoro` and `speaches` have no host ports. When enabled, Hermes reaches STT through `STT_OPENAI_BASE_URL`/`STT_OPENAI_MODEL` (compose env, `ai` stack) and TTS through `tts.openai.base_url http://kokoro:8880/v1` + `tts.openai.voice bm_george` (set with `hermes config set`; `tts.provider openai`, `stt.provider openai`). `VOICE_TOOLS_OPENAI_KEY` is a placeholder, not a secret.
 - New service Hermes should use? Add it here, not to `ai`.
 
 ### `apps` — my own projects
@@ -355,6 +356,7 @@ stacks/                  # one dir per Komodo stack, each with compose.yaml
 │   └── recyclarr.yml
 ├── home/                # homeassistant, scrypted
 ├── ops/                 # homepage, scrutiny, krusader, labsky, monitoring (prometheus, grafana, exporters)
+│   ├── labsky/          # queries.json for labsky
 │   ├── homepage/        # mounted into the homepage container
 │   └── monitoring/      # prometheus.yml, blackbox.yml, snmp.yml, Grafana provisioning + dashboards
 ├── mediacms/
